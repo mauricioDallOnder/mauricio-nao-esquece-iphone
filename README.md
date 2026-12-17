@@ -6,6 +6,8 @@
 
 Envie “Oi” para ouvir o robô falar em português. Toque no rosto para parar ou repetir a resposta. Use o alto-falante no topo para silenciar as próximas respostas. A escolha fica salva neste navegador. Se o navegador bloquear a reprodução automática, toque no alto-falante da mensagem.
 
+No iPhone, a **Voz do app** gera o áudio no próprio aparelho e tem um som mais robótico. Abra **⋯ → Áudio → Testar áudio** e aumente o volume durante a saudação. Se preferir, selecione **Voz do sistema** e repita o teste. A escolha fica salva neste navegador.
+
 1. Escreva “Me lembre de ligar sábado às 8h” ou toque em **+**. Confira a data e o horário e toque em **Salvar lembrete**.
 2. Na própria mensagem, toque em **Adicionar ao Calendário**. Importe o evento e confira o alerta no horário. Autorize as notificações do Calendário nos Ajustes do iPhone. Se preferir **Opções de aviso → Abrir no Google Agenda**, essa opção envia o título e o horário ao Google.
 3. Quando chegar a hora, o lembrete aparece na conversa, inclusive ao reabrir o app. Toque em **Ouvir** para escutar o texto em português. Os alertas do Calendário não falam sozinhos.
@@ -14,3 +16,5 @@ Envie “Oi” para ouvir o robô falar em português. Toque no rosto para parar
 **Nova conversa** limpa as mensagens e mantém os lembretes. Eles ficam nos dados do site neste navegador. Usar outro navegador ou abrir o app por um novo ícone pode mostrar outra lista. Limpar os dados do site pode apagar a agenda.
 
 O modo local reconhece comandos simples em português. **Consultar Gmail** oferece um link para abrir o Gmail. Esta versão não lê a caixa de entrada, não usa a API da OpenAI e não envia notificações automáticas.
+
+A voz do app usa o [meSpeak](https://www.masswerk.at/mespeak/). A licença GPL, as referências para as fontes e as instruções de compilação estão no início de [audio-worker.js](audio-worker.js).

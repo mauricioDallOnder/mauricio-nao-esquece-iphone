@@ -84,6 +84,7 @@ export function createVoice({ onState = () => {}, onError = () => {}, host = win
       if (voice) phrase.voice = voice
       phrase.lang = voice?.lang?.replaceAll('_','-') || 'pt-BR'
       phrase.rate = 1
+      phrase.volume = 1
       const started = () => {
         if (active !== job || job.started) return
         primed = job.started = true
@@ -100,6 +101,7 @@ export function createVoice({ onState = () => {}, onError = () => {}, host = win
         emit(job,'speaking')
       }
       phrase.onend = () => {
+        if (!job.started) return fail('not-allowed')
         job.index = text.length
         finish(job,false)
       }

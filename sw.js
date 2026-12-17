@@ -1,7 +1,7 @@
 const scope = self.registration.scope
 const cachePrefix = 'lume:' + scope + ':'
-const cacheName = cachePrefix + 'v5'
-const resources = ['./','./index.html','./style.css','./app.js','./ui.js','./local.js','./voice.js','./portrait.js','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./manifest.webmanifest']
+const cacheName = cachePrefix + 'v7'
+const resources = ['./','./index.html','./style.css','./app.js','./ui.js','./local.js','./voice.js','./audio.js','./audio-worker.js','./oi.mp3','./portrait.js','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./manifest.webmanifest']
 const publicUrls = new Set(resources.map(path => new URL(path, scope).href))
 self.addEventListener('install', event => event.waitUntil(
   caches.open(cacheName).then(cache => cache.addAll(resources)).then(() => self.skipWaiting())
@@ -17,7 +17,9 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(cacheName)
     try {
       const response = await fetch(request)
-      if (response.ok && !response.redirected) await cache.put(request,response.clone())
+      if (response.status===200 && !response.redirected) {
+        try { await cache.put(request,response.clone()) } catch { /* Playback can continue without cache space. */ }
+      }
       return response
     } catch { return (await cache.match(request)) || Response.error() }
   })())

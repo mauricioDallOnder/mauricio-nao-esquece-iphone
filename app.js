@@ -1,4 +1,4 @@
-import { createVoice } from './voice.js'
+import { createPlayback, greeting } from './audio.js'
 import { parseLocal, makeICS } from './local.js'
 import { $, icon, esc, format, when, inputTime, dialog, modal, tell } from './ui.js'
 
@@ -63,7 +63,7 @@ function lock() {
   generation++
   lastReply=null
   stage.hidden=true
-  stopVoice()
+  voice.clear()
   state = null
   log = []; history = []; message.value = ''
   dialog.close()
@@ -99,18 +99,27 @@ function sound(r) {
 }
 const stage=$('#stage'), portrait=$('#portrait'), voiceSwitch=$('#voice')
 const voiceKey='mauricio:auto-voice'
-const greeting='Oi, Mauricio! O que você quer lembrar?'
+const testId='voice-test'
 let autoSpeak=true, animate, lastReply, sequence=0, generation=0
 try { autoSpeak=localStorage.getItem(voiceKey)!=='off' } catch {}
-const voice = createVoice({
+const voice = createPlayback({
+  ios,
   onState(event) {
     const changed = speaking?.id !== event.id || event.phase==='idle'
     speaking=event.phase==='idle'?null:event
     stage.dataset.phase=event.phase
     if (changed && state) updateVoices()
     syncPortrait()
+    if (event.id===testId && dialog.open) {
+      const button=$('[data-do="test-audio"]')
+      if (button) button.innerHTML=event.phase==='idle'?icon('play')+'Testar áudio':icon('stop')+'Parar teste'
+    }
   },
-  onError: tell
+  onError(message) {
+    const hint=$('#audio-hint')
+    if (dialog.open && hint) hint.textContent=message
+    else tell(message)
+  }
 })
 function syncPortrait() {
   animate?.({...speaking,phase:speaking?.phase||'idle',busy})
@@ -290,12 +299,24 @@ function exportEvent(r) {
   setTimeout(()=>URL.revokeObjectURL(url),90000)
 }
 
+const audioHint='Sem som? Aumente o volume durante o teste e confira a saída de áudio do iPhone.'
+dialog.addEventListener('change',event=>{
+  if (event.target.id!=='audio-mode') return
+  voice.setMode(event.target.value)
+  $('#audio-hint').textContent=audioHint
+})
+dialog.addEventListener('close',()=>{ if (speaking?.id===testId) stopVoice() })
 function settings() {
   const commands = '<button class="row" data-do="agenda">'+icon('calendar')+'Meus lembretes</button><button class="row" data-do="email">'+icon('mail')+'Consultar Gmail</button><button class="row" data-do="reset">'+icon('new')+'Nova conversa</button>'
   const install = '<div class="group"><h3>Usar no iPhone</h3><p class="hint">No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Abra o app pelo ícone instalado.</p></div>'
-  const voice = '<div class="group"><h3>Áudio</h3><p class="hint">O alto-falante no topo liga ou silencia as respostas em português. Toque no rosto para ouvir de novo ou parar. O texto dos e-mails fica em silêncio.</p></div>'
+  const audioPrefs = '<div class="group"><h3>Áudio</h3>'+
+    '<select id="audio-mode" class="field" aria-label="Voz das respostas">'+
+    '<option value="media" '+(voice.mode==='media'?'selected':'')+'>Voz do app</option>'+
+    (voice.hasSystem?'<option value="system" '+(voice.mode==='system'?'selected':'')+'>Voz do sistema</option>':'')+
+    '</select><button class="inline" data-do="test-audio">'+icon('play')+'Testar áudio</button>'+
+    '<p class="hint" id="audio-hint" role="status">'+audioHint+'</p></div>'
   const offline = '<div class="group"><h3>Modo local</h3><p class="hint">Os lembretes ficam neste navegador. Para ter um aviso com o app fechado, adicione o evento ao Calendário e confirme o alerta.</p></div>'
-  if (!server) return modal('Conversa',commands+offline+voice+(appMode()?'':install))
+  if (!server) return modal('Conversa',commands+audioPrefs+offline+(appMode()?'':install))
   const preview='<label class="toggle"><input id="preview" type="checkbox" '+(device.showPreview?'checked':'')+'>Mostrar texto do lembrete</label><small>O texto pode aparecer na tela bloqueada.</small>'
   const notifications = state.push.scheduled===false ?
     '<p class="hint">Depois de salvar um lembrete, toque em Adicionar ao Calendário. Confirme o evento com alerta no horário. Para receber avisos com o app fechado, permita as notificações do Calendário nos Ajustes do iPhone.</p>' :
@@ -304,8 +325,8 @@ function settings() {
     preview+
     (hasPush()?'<div class="actions"><button class="primary" data-do="save-preview">Salvar prévia</button><button class="secondary" data-do="test">Testar</button></div><button class="inline warn" data-do="unsubscribe">Desativar neste aparelho</button>':
     '<div class="actions"><button class="primary" data-do="subscribe">Ativar notificações</button></div>')
-  modal('Conversa',commands+(appMode()?'':install)+
-    '<div class="group"><h3>Notificações</h3>'+notifications+'</div>'+voice+
+  modal('Conversa',commands+audioPrefs+(appMode()?'':install)+
+    '<div class="group"><h3>Notificações</h3>'+notifications+'</div>'+
     '<div class="group"><h3>Gmail</h3>'+(state.gmail.configured?
       (state.gmail.connected?'<button class="inline warn" data-do="disconnect">Desconectar Gmail</button>':'<button class="inline" data-do="connect">Conectar para leitura</button>'):
       '<p class="hint">A autorização do Google ainda não está configurada.</p>')+
@@ -455,6 +476,10 @@ async function click(button) {
   const r = state?.items.find(i=>i.id===button.dataset.id)
   switch (act) {
     case 'settings': return settings()
+    case 'test-audio':
+      if (speaking?.id===testId) return stopVoice()
+      $('#audio-hint').textContent=audioHint
+      return voice.speak(greeting,testId)
     case 'close': return dialog.close()
     case 'new': return edit()
     case 'agenda': return showSchedule()
@@ -470,7 +495,7 @@ async function click(button) {
     case 'example': message.value='Me lembre de beber água em 30 minutos';sizeInput();message.focus();return
     case 'email': return showEmail()
     case 'save-preview': await setDevice();dialog.close();return tell('Prévia atualizada.')
-    case 'reset': stopVoice();dialog.close();return reset()
+    case 'reset': voice.clear();dialog.close();return reset()
     case 'details': if (r) details(r); return
     case 'export': if (r) exportEvent(r); return
     case 'google-calendar': {
