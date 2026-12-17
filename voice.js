@@ -105,7 +105,7 @@ export function createVoice({ onState = () => {}, onError = () => {}, host = win
     } catch { warming = null; primed = false; return false }
   }
 
-  function speak(text,id,voiceId='',{localByDefault=false}={}) {
+  function speak(text,id,voiceId='',{exact=false}={}) {
     stop()
     if (typeof text !== 'string' || !text.trim()) return false
     const job = active = {id,text,index:0}
@@ -115,10 +115,9 @@ export function createVoice({ onState = () => {}, onError = () => {}, host = win
       const {options,loaded} = portuguese(synth)
       // An empty list can mean the browser has yet to initialize on a tap.
       if (loaded && !options.length) { fail('language-unavailable'); return false }
-      const selected = options.find(item=>item.id===voiceId) ||
-        (localByDefault ? options.find(item=>item.local) : options[0])
-      if (localByDefault && !selected) {
-        finish(job,false,'Não encontrei uma voz local em português. Abra ⋯ → Voz de Maria e escolha outra voz.')
+      const selected = options.find(item=>item.id===voiceId) || (!exact && options[0])
+      if (exact && !selected) {
+        finish(job,false,'A voz escolhida não está disponível. Confira ⋯ → Voz de Maria.')
         return false
       }
       // Preserve character positions for lip sync, even with the spoken accent.

@@ -1,7 +1,7 @@
 import { createVoice } from './voice.js'
 
 export const greeting = 'Oi, Mauricio! O que você quer lembrar?'
-const failed = 'Não consegui tocar o áudio. Em ⋯ → Voz de Maria, escolha outra voz e teste de novo.'
+const failed = 'Não consegui tocar o áudio. Toque na mensagem para tentar de novo.'
 const blocked = 'Toque de novo em reproduzir para ouvir a mensagem.'
 
 // A short, silent PCM clip lets the initial tap start the same media element
@@ -22,9 +22,9 @@ const serviceErrors={
   network:'Não foi possível baixar a voz. Confira a conexão e tente de novo.',
   storage:'Não consegui salvar a voz. Verifique o espaço livre e o acesso ao armazenamento.',
   integrity:'Os arquivos de voz não passaram na verificação. Tente baixar de novo.',
-  unsupported:'Este aparelho não conseguiu iniciar a voz neural. Escolha uma voz do sistema.',
-  timeout:'A voz demorou para responder. Tente de novo ou escolha outra voz.',
-  synthesis:'Não consegui gerar esta fala. Tente outra vez ou escolha uma voz do sistema.',
+  unsupported:'Este aparelho não conseguiu iniciar a voz da Maria.',
+  timeout:'A voz demorou para responder. Toque para tentar de novo.',
+  synthesis:'Não consegui gerar esta fala com a voz da Maria. Tente de novo.',
   text:'Use uma frase com até 4.000 caracteres para ouvir a voz neural.'
 }
 const workerError=code=>Object.hasOwn(serviceErrors,code)?serviceErrors[code]:serviceErrors.synthesis
@@ -39,7 +39,7 @@ function neuralWorker(host) {
     worker?.terminate()
     worker=null
   }
-  function run(request,{done,fail,progress}){
+  function run(request,{done,fail,progress,part}){
     const id=++serial
     function end(){
       serial++
@@ -66,6 +66,11 @@ function neuralWorker(host) {
           progress?.(Math.max(0,Math.min(1,data.progress)))
           return
         }
+        if(data.more && data.wave){
+          watch()
+          part?.(data)
+          return
+        }
         end()
         done(data)
       }
@@ -76,45 +81,22 @@ function neuralWorker(host) {
   return {run,cancel}
 }
 
-export function createPlayback({onState,onError,onInstall=()=>{},clips={},host=window}) {
-  const key='mauricio:voice-mode:v3'
-  const speakerKey='mauricio:voice-id'
+export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=>{},clips={},host=window}) {
+  // Voice preferences before v4 selected a different speaker for arbitrary
+  // text. Start everyone with Maria, preserving both mute and existing files.
+  const key='mauricio:explicit-speaker:v4'
   const filesKey='mauricio:voice-files:v1'
-  let media, active, last, url, priming, primed=false, nativeRequest
-  const synth=createVoice({host,onState:event=>{
-    if(event.phase==='speaking' && nativeRequest) nativeRequest.started=true
-    onState(event)
-  },onError:message=>{
-    const job=nativeRequest
-    nativeRequest=null
-    if (job && !job.test && !job.started && available() && hasClip(job.text)) {
-      return playMedia(job.text,job.id)
-    }
-    onError(message)
-  }})
+  let media, active, last, url, priming, primed=false, queued
+  const synth=createVoice({host,onState,onError})
   const available=()=>typeof host.Audio==='function' && typeof host.URL?.createObjectURL==='function'
-  const hasClip=text=>Object.hasOwn(clips,text)||text===greeting
   const canNeural=available() && typeof host.Worker==='function'
   const neural=neuralWorker(host)
-  let mode='system', voiceId='', install={phase:'idle',progress:0,message:''}
-  let migrated=false,hasFiles=false
+  let voiceId='', install={phase:'idle',progress:0,message:''}, hasFiles=false
   try {
-    const saved=host.localStorage.getItem(key)
-    if(canNeural && saved==='neural') mode='neural'
-    // The old 'media' preference could leave a stale system speaker ID behind.
-    // Migrate to recorded replies, without touching the separate mute setting.
-    migrated=!saved && host.localStorage.getItem('mauricio:voice-mode:v2')==='media'
-    if(migrated) persist()
-    else if(mode==='system') voiceId=host.localStorage.getItem(speakerKey) || ''
-    hasFiles=mode==='neural' || host.localStorage.getItem(filesKey)==='1'
+    voiceId=host.localStorage.getItem(key) || ''
+    hasFiles=host.localStorage.getItem(filesKey)==='1'
   } catch {}
 
-  function persist(){
-    try {
-      host.localStorage.setItem(key,mode)
-      host.localStorage.setItem(speakerKey,voiceId)
-    } catch {}
-  }
   function status(phase,progress=0,message=''){
     install={phase,progress,message}
     onInstall(install)
@@ -130,16 +112,20 @@ export function createPlayback({onState,onError,onInstall=()=>{},clips={},host=w
     return install.phase==='checking' || install.phase==='downloading' || install.phase==='removing'
   }
   function cancelInstall(){
-    if(install.phase==='removing') return
-    if (installing()) neural.cancel()
-    if (install.phase!=='idle' || install.message) status('idle')
+    queued=null
+    if(!installing() || install.phase==='removing') return
+    neural.cancel()
+    status('missing')
   }
-  function prepare(download=false){
-    if (!canNeural || installing()) return
-    stop()
+  function check(){
+    if(!voiceId && install.phase==='idle') prepare(false)
+  }
+  function prepare(download){
+    if (voiceId || !canNeural || installing() || install.phase==='ready') return
+    // Reuse the initial tap to unlock the eventual playback on iPhone.
+    if(download && queued) unlock()
     status(download?'downloading':'checking')
     const fail=code=>{
-      if(mode==='neural') { mode='system'; persist() }
       if(code==='missing') status('missing')
       else status('failed',0,workerError(code))
     }
@@ -151,11 +137,13 @@ export function createPlayback({onState,onError,onInstall=()=>{},clips={},host=w
       fail,
       done:data=>{
         if (!(download?data.ready:data.cached)) return fail(download?'unsupported':'missing')
-        mode='neural'
-        voiceId=''
         rememberFiles(true)
-        persist()
         status('ready',1)
+        if(queued && !host.document?.hidden){
+          const {text,id}=queued
+          queued=null
+          playMedia(text,id,{generate:true})
+        } else queued=null
       }
     })
   }
@@ -170,8 +158,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},clips={},host=w
         neural.cancel()
         if(!cleared) return fail()
         rememberFiles(false)
-        if(mode==='neural') { mode='system'; persist() }
-        status('idle',0,'A voz baixada foi removida. As falas prontas continuam disponíveis.')
+        status('missing',0,'A voz baixada foi removida. As falas prontas continuam disponíveis.')
       }
     })
   }
@@ -207,8 +194,8 @@ export function createPlayback({onState,onError,onInstall=()=>{},clips={},host=w
   }
   function unlock() {
     session()
-    if (!active && !voiceId) prime()
-    if (mode==='system') return synth.unlock()
+    if (voiceId) return synth.unlock()
+    if (!active) prime()
   }
   function release() {
     if (!media) return
@@ -234,18 +221,17 @@ export function createPlayback({onState,onError,onInstall=()=>{},clips={},host=w
   function finish(job,message) {
     if (active!==job) return
     active=null
+    if(job.pending) neural.cancel()
     host.clearTimeout(job.timer)
     release()
     emit(job,'idle')
     if (message) onError(message)
   }
   function stop() {
-    nativeRequest=null
+    queued=null
     synth.stop()
-    if (active) {
-      if (active.pending) neural.cancel()
-      finish(active)
-    } else release()
+    if (active) finish(active)
+    else release()
   }
   function clear() {
     stop()
@@ -256,7 +242,8 @@ export function createPlayback({onState,onError,onInstall=()=>{},clips={},host=w
   }
   function play(job,clip) {
     if (job!==active) return
-    job.pending=false
+    job.started=false
+    job.playing=true
     host.clearTimeout(job.timer)
     const reject=err=>{
       if (active!==job) return
@@ -278,17 +265,34 @@ export function createPlayback({onState,onError,onInstall=()=>{},clips={},host=w
         const index=Math.min(job.text.length,Math.floor(job.text.length*audio.currentTime/audio.duration))
         if (index>job.index) { job.index=index; emit(job,'speaking') }
       }
-      audio.onended=()=>finish(job,job.started?null:failed)
+      audio.onended=()=>{
+        if (job!==active) return
+        if (!job.started) return finish(job,failed)
+        if (!job.parts) return finish(job)
+        release()
+        job.playing=false
+        job.cursor++
+        nextPart(job)
+      }
       audio.onpause=()=>{ if (job.started && audio.paused && !audio.ended) finish(job) }
       audio.onerror=reject
       job.timer=host.setTimeout(()=>reject(),12000)
       Promise.resolve(audio.play()).catch(reject)
     } catch (error) { reject(error) }
   }
-  function speakSystem(text,id,test) {
-    nativeRequest={text,id,test}
-    // An online system voice is only allowed if the user selected that exact voice.
-    synth.speak(text,id,voiceId,{localByDefault:true})
+  // Keep the worker producing audio while the previous part plays.
+  // Never move the mouth from worker progress, only the live media clock.
+  function nextPart(job) {
+    if(job!==active || job.playing) return
+    const part=job.parts[job.cursor]
+    if(!part) {
+      if(!job.pending) return finish(job)
+      emit(job,'starting')
+      return
+    }
+    job.index=0
+    job.track=part.track
+    play(job,part.clip)
   }
   function playMedia(text,id,{test=false,generate=false}={}) {
     const job=active={id,text,index:0}
@@ -300,71 +304,75 @@ export function createPlayback({onState,onError,onInstall=()=>{},clips={},host=w
       job.clipName=path.split('/').pop().split('.')[0]
       return play(job,new URL(path,import.meta.url).href)
     }
+    job.cursor=0
     if (last?.text===text) {
-      job.track=last.track
-      return play(job,last.clip)
+      job.parts=last.parts
+      return nextPart(job)
     }
+    job.parts=[]
     last=null
     prime()
     job.pending=true
     const fail=code=>{
       if (active!==job || !job.pending) return
       finish(job)
-      if(code==='missing' || code==='storage' || code==='unsupported') {
-        mode='system'
-        persist()
-        status(code==='missing'?'missing':'failed',0,workerError(code))
-      }
-      if(!test && synth.voices().some(v=>v.local)) {
-        onError('Maria neural indisponível. Vou usar uma voz local do aparelho.')
-        speakSystem(text,id,false)
+      if(code==='missing' || code==='integrity') {
+        // Lost or damaged cache requires a fresh, explicit download.
+        if(!test) queued={text,id}
+        status('missing',0,workerError(code))
+        onNeedVoice(true)
       } else onError(workerError(code))
     }
-    neural.run({text,offline:true},{
+    function append({wave,track,more}){
+      if(active!==job || !job.pending) return
+      if(!(wave instanceof ArrayBuffer) || wave.byteLength<=44) return fail('synthesis')
+      if(typeof track?.[0]!=='string' || track[0].length!==track[1]?.length) track=undefined
+      job.parts.push({clip:new Blob([wave],{type:'audio/wav'}),track})
+      if(!more){
+        job.pending=false
+        // Cache only complete replies, in memory, for immediate replay.
+        last={text,parts:job.parts}
+      }
+      nextPart(job)
+    }
+    neural.run({text,offline:true,stream:true},{
       fail,
       progress:p=>{
-        if(active===job && job.pending && test) onState({phase:'starting',id,text,index:0,progress:p})
+        if(active===job && job.pending && !job.playing && test)
+          onState({phase:'starting',id,text,index:0,progress:p})
       },
-      done:({wave,track})=>{
-        if(active!==job || !job.pending) return
-        if(!(wave instanceof ArrayBuffer) || wave.byteLength<=44) return fail('synthesis')
-        if(typeof track?.[0]==='string' && track[0].length===track[1]?.length) job.track=track
-        const clip=new Blob([wave],{type:'audio/wav'})
-        // In-memory only. Retry immediately on a tap after an autoplay refusal.
-        last={text,clip,track:job.track}
-        play(job,clip)
-      }
+      part:append,
+      done:append
     })
   }
-  function speak(text,id,{test=false}={}) {
+  function speak(text,id,{test=false,automatic=false}={}) {
     stop()
     if (typeof text!=='string' || !text.trim()) return
     session()
-    const neuralMode=mode==='neural' && !installing()
-    const recorded=Object.hasOwn(clips,text) || (neuralMode && text===greeting)
-    if(!voiceId && recorded && !(neuralMode && test)) return playMedia(text,id)
-    if(neuralMode) return playMedia(text,id,{test,generate:true})
-    speakSystem(text,id,test)
-  }
-  function setMode(value) {
-    if (value==='neural') return prepare()
-    if (value!=='system') return
-    clear()
-    mode='system'
-    voiceId=''
-    persist()
+    if(voiceId) return synth.speak(text,id,voiceId,{exact:true})
+    if((Object.hasOwn(clips,text) || text===greeting) && !(test && install.phase==='ready'))
+      return playMedia(text,id)
+    if(!canNeural) return onError(workerError('unsupported'))
+    if(install.phase==='ready') return playMedia(text,id,{test,generate:true})
+    if(install.phase==='removing') return
+    // During setup, keep just the latest requested reply, in memory.
+    queued={text,id}
+    prime()
+    check()
+    onNeedVoice(!automatic)
   }
   function setVoice(id) {
-    if (id!=='' && !synth.voices().some(voice=>voice.id===id)) return
-    if(mode!=='system' || install.phase!=='idle' || install.message) setMode('system')
-    stop()
+    if(id===voiceId || (id && !synth.voices().some(voice=>voice.id===id))) return
+    clear()
     voiceId=id
-    persist()
+    try { host.localStorage.setItem(key,id) } catch {}
+    if(!id && install.phase!=='ready') prepare(false)
+    else onInstall(install)
   }
   return {
-    speak,stop,clear,unlock,setMode,get mode(){return mode},hasSystem:synth.available(),
+    speak,stop,clear,unlock,check,get mode(){return voiceId?'system':'neural'},
     voices:synth.voices,onVoicesChanged:synth.onVoicesChanged,setVoice,get voiceId(){return voiceId},
-    canNeural,migrated,get install(){return install},download:()=>prepare(true),cancelInstall,
+    canNeural,get install(){return install},download:()=>prepare(true),cancelInstall,
     get hasFiles(){return hasFiles},removeVoice
   }
 }

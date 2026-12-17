@@ -190,3 +190,16 @@ select.field{appearance:none;padding-right:38px;background:#04111a url("data:ima
 #shell.keyboard #rotate-help,#shell.keyboard #center-face{display:none}
 @media(min-width:920px){#rotate-help,#center-face{right:auto;left:var(--pad);top:5%}}
 @media(max-height:520px){.intro #stage #rotate-help{display:none}}
+
+/* One-time local voice setup, within the composer column on every screen. */
+#voice-offer{display:flex;align-items:center;margin:0 auto 10px;border-radius:17px;padding:4px 3px 4px 13px;background:#102635;border:1px solid #68d8f831}
+#voice-offer button:first-child{flex:1;display:flex;align-items:center;gap:8px;color:var(--accent);font-size:14px;text-align:left}
+#voice-offer strong{font-weight:600}
+#voice-offer svg{width:18px;height:18px}
+#voice-offer button:disabled{opacity:1}
+#voice-offer small{display:block;font-size:12px;line-height:1.28;margin-top:3px;color:#b9d1de}
+#voice-offer .plain{color:#b8cdda}
+#shell.keyboard #voice-offer{display:none}
+@media(max-width:370px){#voice-offer button:first-child{font-size:13px}#voice-offer small{font-size:11px}}
+@media(max-width:899px) and (max-height:840px){.intro:has(#voice-offer:not([hidden])) .welcome .example{display:none}}
+@media(max-width:899px) and (min-height:841px){.intro:has(#voice-offer:not([hidden])) .welcome .example{margin-top:16px}}

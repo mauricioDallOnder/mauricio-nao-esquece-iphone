@@ -4,27 +4,25 @@
 
 ## Experimente na conversa
 
-Toque em **Ouvir Maria** ou escreva “Quem é você?” para ouvir **Maria 7 Saias**. Arraste o rosto para girar a cabeça em 3D. Depois do giro, toque em **Centralizar** para voltar à posição inicial. Com o foco no rosto, use as setas para girar e **Home** para centralizar. A rotação manual funciona mesmo com a redução de movimento ativada. Sem WebGL 2, o app mostra uma imagem estática e a voz continua disponível.
+Toque em **Ouvir Maria** ou escreva “Quem é você?” para ouvir **Maria 7 Saias**. Arraste o rosto para girar a cabeça 3D em 360°. Toque em **Centralizar** para voltar à posição inicial. Com o foco no rosto, use as setas para girar e **Home** para centralizar. A rotação manual funciona mesmo com a redução de movimento ativada. Sem WebGL 2, o app mostra uma imagem estática e a voz continua disponível.
 
 Toque no rosto para interromper ou repetir a resposta. Use o alto-falante no topo para silenciar as próximas respostas. A escolha fica salva neste navegador. Se o Safari bloquear a reprodução automática, toque no alto-falante da mensagem.
 
-## Escolha a voz
+## Use a voz da apresentação em todas as respostas
 
-Por padrão, **Maria 7 Saias · Automática** usa 23 falas prontas em português brasileiro. Para ler um texto novo, como o título de um lembrete, o app procura uma voz local em português. O timbre pode mudar nessa hora.
+A voz da apresentação já vem selecionada. O app inclui 23 falas prontas. Para ouvir também textos novos, como um lembrete com o título que você escolheu, baixe a voz uma vez no app ou navegador em que costuma conversar.
 
-Para ouvir também os textos novos com a voz neural de Maria, faça a instalação opcional.
+1. Toque em **Baixar voz da Maria · 111 MB** acima do campo de mensagem. Prefira o Wi-Fi e mantenha o app aberto até o download terminar. Se você já instalou a voz e o aparelho guardou os arquivos, o app os reutiliza.
+2. Abra **⋯ → Voz de Maria** e confira se **Maria 7 Saias · Voz da apresentação** está selecionada.
+3. Em **Frase de teste**, escreva uma frase sua e toque em **Testar áudio**. A primeira frase pode levar alguns segundos. Maria lê respostas longas em trechos, com possíveis pausas entre eles.
 
-1. Abra **⋯ → Voz de Maria** e selecione **Maria neural · No aparelho**.
-2. Toque em **Baixar voz neural**. São cerca de **111 MB**. Prefira o Wi-Fi e mantenha essa tela aberta até terminar.
-3. Escreva algo em **Frase de teste** e toque em **Testar áudio**. A primeira frase pode levar alguns segundos.
+Se você fechar o convite, toque no alto-falante de uma resposta nova ou abra **⋯ → Voz de Maria** para baixar a voz depois. Se havia uma leitura pendente, o app tenta reproduzir a última resposta solicitada quando o download termina.
 
-Depois da instalação, a voz neural funciona offline no mesmo navegador ou app. Se o navegador apagar os arquivos em cache, repita o download. A pronúncia e o ritmo podem variar, sobretudo em nomes e números.
+A voz funciona sem internet depois da instalação. Se o navegador apagar os arquivos, será preciso baixá-los novamente. Para liberar espaço sem apagar seus lembretes ou as 23 falas prontas, escolha **Remover voz baixada** e confirme.
 
-Para liberar espaço sem apagar seus lembretes, toque em **Remover voz baixada** e confirme.
+Se a voz estiver indisponível, a resposta fica na conversa sem troca automática de voz. Para escolher outra voz, use **Outras vozes do aparelho** em **Voz de Maria**. As opções marcadas **online** podem enviar o texto ao serviço de voz do sistema.
 
-Em aparelhos mais lentos ou com pouca memória, a leitura pode demorar ou falhar. Se a geração falhar durante a conversa, o app tenta usar uma voz local do sistema, se disponível. A reprodução em um iPhone físico ainda precisa ser verificada.
-
-Você também pode selecionar uma voz do sistema em **Voz de Maria** para todas as respostas. A qualidade e as opções dependem do iOS e do navegador. As vozes marcadas **online** podem enviar o texto ao serviço de voz do sistema quando você as escolhe.
+O áudio foi testado no navegador com tela de celular. A reprodução em um iPhone físico ainda precisa ser confirmada.
 
 ## Crie um lembrete
 
@@ -39,8 +37,8 @@ O modo local reconhece comandos simples em português. **Consultar Gmail** ofere
 
 ## Créditos e licenças
 
-O Three.js exibe a cabeça completa de Maria, com olhos independentes, cabelo, dentes e expressões sincronizadas com a fala. A malha e os elementos da personagem foram adaptados de recursos do MakeHuman distribuídos em `ara3d-data@1.3.1` sob [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+O Three.js exibe a cabeça de Maria em 3D. Os fios castanhos ondulados acompanham o movimento da cabeça. Os olhos se movem de forma independente, e as pálpebras, sobrancelhas e lábios dão expressão ao rosto. A malha da cabeça e as texturas faciais foram adaptadas de recursos do MakeHuman distribuídos em `ara3d-data@1.3.1` sob [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-As 23 falas em MP3 e a voz neural usam o [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) com os estilos `pf_dora` e `af_heart`. As falas prontas têm ajustes de pronúncia e pausas em português brasileiro. Para novos textos, o eSpeak NG (GPLv3) identifica os fonemas e o Kokoro gera o áudio com ONNX Runtime Web (MIT).
+As 23 falas em MP3 e os novos textos usam o [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) com a mesma combinação de `pf_dora` e `af_heart` da apresentação. O eSpeak NG (GPLv3) identifica os fonemas dos novos textos e o Kokoro gera o áudio com ONNX Runtime Web (MIT).
 
 A instalação baixa os arquivos do jsDelivr ou unpkg e verifica os hashes SHA-256. A síntese neural não envia suas mensagens nem o áudio a esses serviços. Consulte os créditos, as licenças e as referências ao código-fonte em [neural-worker.js](neural-worker.js) (GPLv3).
