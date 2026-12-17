@@ -10,19 +10,21 @@ Toque no rosto para interromper ou repetir a resposta. Use o alto-falante no top
 
 ## Use a voz da apresentação em todas as respostas
 
-A voz da apresentação já vem selecionada. O app inclui 23 falas prontas. Para ouvir também textos novos, como um lembrete com o título que você escolheu, baixe a voz uma vez no app ou navegador em que costuma conversar.
+A voz da apresentação já vem selecionada. O app inclui 23 falas prontas. Para ouvir textos novos com o mesmo timbre, instale ou atualize a voz no aplicativo ou navegador que você usa para conversar.
 
-1. Toque em **Baixar voz da Maria · 111 MB** acima do campo de mensagem. Prefira o Wi-Fi e mantenha o app aberto até o download terminar. Se você já instalou a voz e o aparelho guardou os arquivos, o app os reutiliza.
-2. Abra **⋯ → Voz de Maria** e confira se **Maria 7 Saias · Voz da apresentação** está selecionada.
-3. Em **Frase de teste**, escreva uma frase sua e toque em **Testar áudio**. A primeira frase pode levar alguns segundos. Maria lê respostas longas em trechos, com possíveis pausas entre eles.
+1. Acima do campo de mensagem, toque em **Baixar voz da Maria** (cerca de **109 MB** na primeira instalação). Se a voz anterior ainda estiver salva, toque em **Atualizar voz da Maria** (cerca de **10,6 MB**). Se o download foi interrompido, **Completar voz da Maria** indica quanto falta.
+2. Prefira o Wi-Fi e mantenha o app aberto. Se havia uma leitura pendente, o app tenta reproduzir a última resposta solicitada quando o download termina.
+3. Em **⋯ → Voz de Maria**, confira se **Maria 7 Saias · Voz da apresentação** está selecionada. Escreva uma frase sua em **Frase de teste** e toque em **Testar áudio**.
 
-Se você fechar o convite, toque no alto-falante de uma resposta nova ou abra **⋯ → Voz de Maria** para baixar a voz depois. Se havia uma leitura pendente, o app tenta reproduzir a última resposta solicitada quando o download termina.
+Se fechar o convite, abra **⋯ → Voz de Maria** para retomar a instalação. Se o download falhar, toque em **Tentar de novo**. A síntese funciona sem internet depois do download. A primeira frase pode levar alguns segundos. Maria lê respostas longas em trechos, com possíveis pausas entre eles.
 
-A voz funciona sem internet depois da instalação. Se o navegador apagar os arquivos, será preciso baixá-los novamente. Para liberar espaço sem apagar seus lembretes ou as 23 falas prontas, escolha **Remover voz baixada** e confirme.
+**Se a voz não iniciar no iPhone**, o app pode pausar a animação 3D por alguns instantes para liberar memória e tentar mais uma vez. Se o aviso continuar, toque em **Tentar com Maria**. Quando houver uma voz local em português disponível, **Voz do iPhone só desta vez** lê apenas aquela resposta. A voz da Maria continua selecionada para as próximas.
 
-Se a voz estiver indisponível, a resposta fica na conversa sem troca automática de voz. Para escolher outra voz, use **Outras vozes do aparelho** em **Voz de Maria**. As opções marcadas **online** podem enviar o texto ao serviço de voz do sistema.
+Para usar outra voz em todas as respostas, escolha uma em **Outras vozes do aparelho**. As opções marcadas **online** podem enviar o texto ao serviço de voz do sistema.
 
-O áudio foi testado no navegador com tela de celular. A reprodução em um iPhone físico ainda precisa ser confirmada.
+O app reaproveita os arquivos válidos. Se o navegador apagar dados ou houver arquivos danificados, o download pode ser maior que o estimado. Para liberar espaço sem apagar seus lembretes ou as 23 falas prontas, escolha **Remover voz baixada** e confirme.
+
+Os testes usam navegadores com emulação móvel. A nova versão da voz ainda precisa de confirmação em um iPhone físico.
 
 ## Crie um lembrete
 
@@ -37,8 +39,10 @@ O modo local reconhece comandos simples em português. **Consultar Gmail** ofere
 
 ## Créditos e licenças
 
-O Three.js exibe a cabeça de Maria em 3D. Os fios castanhos ondulados acompanham o movimento da cabeça. Os olhos se movem de forma independente, e as pálpebras, sobrancelhas e lábios dão expressão ao rosto. A malha da cabeça e as texturas faciais foram adaptadas de recursos do MakeHuman distribuídos em `ara3d-data@1.3.1` sob [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+O visual de Maria Sete Saias é uma interpretação artística original inspirada na Umbanda. Maria traz uma rosa vermelha nos cabelos pretos, brincos dourados, colares de contas e uma roupa com babados vermelhos e pretos.
 
-As 23 falas em MP3 e os novos textos usam o [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) com a mesma combinação de `pf_dora` e `af_heart` da apresentação. O eSpeak NG (GPLv3) identifica os fonemas dos novos textos e o Kokoro gera o áudio com ONNX Runtime Web (MIT).
+O Three.js exibe a personagem em 3D. O app gera os cabelos e os adornos por código. A textura da parte frontal do rosto foi criada com o ImageGen e acompanha os movimentos da malha facial. A malha da cabeça foi adaptada de recursos do MakeHuman distribuídos em `ara3d-data@1.3.1` sob [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+As 23 falas em MP3 e os novos textos usam o [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) com a mesma combinação de `pf_dora` e `af_heart` da apresentação. O eSpeak NG (GPLv3) identifica os fonemas dos novos textos e o Kokoro gera o áudio com ONNX Runtime Web 1.18.0 (MIT).
 
 A instalação baixa os arquivos do jsDelivr ou unpkg e verifica os hashes SHA-256. A síntese neural não envia suas mensagens nem o áudio a esses serviços. Consulte os créditos, as licenças e as referências ao código-fonte em [neural-worker.js](neural-worker.js) (GPLv3).

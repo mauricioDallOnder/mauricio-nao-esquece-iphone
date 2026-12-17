@@ -18,11 +18,18 @@ function silence() {
 }
 
 const serviceErrors={
+  'runtime-update':'O motor de voz precisa de uma atualização. Os arquivos salvos serão reaproveitados.',
   missing:'A voz saiu do armazenamento. Baixe de novo em ⋯ → Voz de Maria.',
   network:'Não foi possível baixar a voz. Confira a conexão e tente de novo.',
   storage:'Não consegui salvar a voz. Verifique o espaço livre e o acesso ao armazenamento.',
   integrity:'Os arquivos de voz não passaram na verificação. Tente baixar de novo.',
-  unsupported:'Este aparelho não conseguiu iniciar a voz da Maria.',
+  unsupported:'O navegador não iniciou a voz da Maria. Feche outras abas e tente novamente.',
+  worker:'A voz da Maria foi interrompida. Feche outras abas e tente novamente.',
+  memory:'Faltou memória para iniciar a voz da Maria. Feche outros apps e tente de novo.',
+  'wasm-policy':'O navegador bloqueou o motor de voz. Abra o app no Safari e tente de novo.',
+  'wasm-runtime':'O motor de voz não carregou. Feche outras abas e tente novamente.',
+  phonemes:'A leitura em português falhou. Tente novamente com uma frase mais curta.',
+  model:'O modelo de voz não carregou. Feche outras abas e tente novamente.',
   timeout:'A voz demorou para responder. Toque para tentar de novo.',
   synthesis:'Não consegui gerar esta fala com a voz da Maria. Tente de novo.',
   text:'Use uma frase com até 4.000 caracteres para ouvir a voz neural.'
@@ -57,13 +64,13 @@ function neuralWorker(host) {
     }
     try {
       worker??=new host.Worker(new URL('./neural-worker.js',import.meta.url))
-      worker.onerror=worker.onmessageerror=()=>reject('unsupported')
+      worker.onerror=worker.onmessageerror=()=>reject('worker')
       worker.onmessage=({data})=>{
         if(id!==serial || data?.id!==id) return
         if(data.error) return reject(data.error)
         if(Number.isFinite(data.progress) && !data.ready && !data.wave){
           watch()
-          progress?.(Math.max(0,Math.min(1,data.progress)))
+          progress?.(Math.max(0,Math.min(1,data.progress)),data.phase)
           return
         }
         if(data.more && data.wave){
@@ -81,24 +88,66 @@ function neuralWorker(host) {
   return {run,cancel}
 }
 
-export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=>{},clips={},host=window}) {
+export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=>{},onRecovery=()=>{},onPressure=()=>{},clips={},host=window}) {
   // Voice preferences before v4 selected a different speaker for arbitrary
   // text. Start everyone with Maria, preserving both mute and existing files.
   const key='mauricio:explicit-speaker:v4'
   const filesKey='mauricio:voice-files:v1'
-  let media, active, last, url, priming, primed=false, queued
+  let media, active, last, url, priming, primed=false, queued, recovery
+  const ios=/iPhone|iPad|iPod/.test(host.navigator?.userAgent) ||
+    (host.navigator?.platform==='MacIntel' && host.navigator?.maxTouchPoints>1)
   const synth=createVoice({host,onState,onError})
   const available=()=>typeof host.Audio==='function' && typeof host.URL?.createObjectURL==='function'
   const canNeural=available() && typeof host.Worker==='function'
   const neural=neuralWorker(host)
+  // WebKit can lose a worker-owned Cache handle when a failed or stopped
+  // worker is terminated. Hold a window reference until explicit removal.
+  let voiceCache
+  function retainCache(){
+    if(!ios || voiceCache) return
+    try { voiceCache=host.caches?.open('maria-neural-pt-v1').catch(()=>{voiceCache=null}) } catch {}
+  }
+  let inventory={}
   let voiceId='', install={phase:'idle',progress:0,message:''}, hasFiles=false
   try {
     voiceId=host.localStorage.getItem(key) || ''
     hasFiles=host.localStorage.getItem(filesKey)==='1'
   } catch {}
 
+  // Keep the text in memory only. Any stop, logout or new request clears it.
+  function dismissRecovery(){
+    if(!recovery) return
+    recovery=null
+    onRecovery()
+  }
+  function report({text,id,test},message){
+    recovery={text,id,test,message}
+    onRecovery()
+    onError(message,{recoverable:true})
+  }
+  function retry(){
+    if(!recovery) return
+    const {text,id,test}=recovery
+    if(active?.blocked && active.id===id) {
+      // The first streamed part is already available. The tap must play it
+      // synchronously, without waiting for another inference or worker.
+      dismissRecovery()
+      active.blocked=false
+      session()
+      emit(active,'starting')
+      return nextPart(active)
+    }
+    speak(text,id,{test})
+  }
+  function localOnce(){
+    if(!recovery) return
+    const {text,id}=recovery
+    stop()
+    session()
+    synth.speak(text,id,'',{localOnly:true})
+  }
   function status(phase,progress=0,message=''){
-    install={phase,progress,message}
+    install={...inventory,phase,progress,message}
     onInstall(install)
   }
   // An interrupted download can leave verified chunks for a future retry.
@@ -111,11 +160,22 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
   function installing(){
     return install.phase==='checking' || install.phase==='downloading' || install.phase==='removing'
   }
-  function cancelInstall(){
+  function cancelInstall(refresh=false){
     queued=null
     if(!installing() || install.phase==='removing') return
     neural.cancel()
-    status('missing')
+    if(refresh && inventory.totalBytes) {
+      status('idle')
+      prepare(false)
+    }
+    else status('missing')
+  }
+  function inventoryFrom(data){
+    const {totalBytes,missingBytes,update}=data
+    if(!Number.isSafeInteger(totalBytes) || totalBytes<=0) return
+    const valid=Number.isSafeInteger(missingBytes) && missingBytes>0 && missingBytes<=totalBytes
+    inventory={totalBytes,missingBytes:valid?missingBytes:totalBytes,update:Boolean(update && valid)}
+    if(valid && missingBytes<totalBytes) rememberFiles(true)
   }
   function check(){
     if(!voiceId && install.phase==='idle') prepare(false)
@@ -124,10 +184,31 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     if (voiceId || !canNeural || installing() || install.phase==='ready') return
     // Reuse the initial tap to unlock the eventual playback on iPhone.
     if(download && queued) unlock()
+    retainCache()
     status(download?'downloading':'checking')
     const fail=code=>{
-      if(code==='missing') status('missing')
-      else status('failed',0,workerError(code))
+      if(code==='missing') return status('missing')
+      // A late runtime failure can leave all files safely installed. Never
+      // request them again just because inference did not initialize.
+      if(download && hasFiles && ['memory','worker','model','wasm-runtime','wasm-policy','unsupported'].includes(code)){
+        const unavailable=()=>status('failed',0,workerError(code))
+        return neural.run({status:true},{fail:unavailable,done:data=>{
+          inventoryFrom(data)
+          if(data.cached) return installed()
+          unavailable()
+        }})
+      }
+      status('failed',0,workerError(code))
+    }
+    function installed(){
+      inventory={}
+      rememberFiles(true)
+      status('ready',1)
+      if(queued && !host.document?.hidden){
+        const {text,id}=queued
+        queued=null
+        playMedia(text,id,{generate:true})
+      } else queued=null
     }
     neural.run(download?{prepare:true}:{status:true},{
       progress:p=>{
@@ -136,20 +217,16 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       },
       fail,
       done:data=>{
+        if(!download) inventoryFrom(data)
         if (!(download?data.ready:data.cached)) return fail(download?'unsupported':'missing')
-        rememberFiles(true)
-        status('ready',1)
-        if(queued && !host.document?.hidden){
-          const {text,id}=queued
-          queued=null
-          playMedia(text,id,{generate:true})
-        } else queued=null
+        installed()
       }
     })
   }
   function removeVoice(){
     if(!canNeural || installing() || !hasFiles) return
     clear()
+    voiceCache=null
     status('removing')
     const fail=()=>status('idle',0,'Não consegui remover os arquivos de voz. Tente de novo.')
     neural.run({clear:true},{
@@ -158,6 +235,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
         neural.cancel()
         if(!cleared) return fail()
         rememberFiles(false)
+        inventory={}
         status('missing',0,'A voz baixada foi removida. As falas prontas continuam disponíveis.')
       }
     })
@@ -222,12 +300,14 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     if (active!==job) return
     active=null
     if(job.pending) neural.cancel()
+    if(job.relaxed && !job.parts.length) onPressure(false)
     host.clearTimeout(job.timer)
     release()
     emit(job,'idle')
-    if (message) onError(message)
+    if (message) report(job,message)
   }
   function stop() {
+    dismissRecovery()
     queued=null
     synth.stop()
     if (active) finish(active)
@@ -248,6 +328,14 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     const reject=err=>{
       if (active!==job) return
       primed=false
+      if(err?.name==='NotAllowedError' && job.pending && job.parts) {
+        host.clearTimeout(job.timer)
+        release()
+        job.playing=false
+        job.blocked=true
+        emit(job,'idle')
+        return report(job,blocked)
+      }
       finish(job,err?.name==='NotAllowedError'?blocked:failed)
     }
     try {
@@ -283,7 +371,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
   // Keep the worker producing audio while the previous part plays.
   // Never move the mouth from worker progress, only the live media clock.
   function nextPart(job) {
-    if(job!==active || job.playing) return
+    if(job!==active || job.playing || job.blocked) return
     const part=job.parts[job.cursor]
     if(!part) {
       if(!job.pending) return finish(job)
@@ -295,7 +383,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     play(job,part.clip)
   }
   function playMedia(text,id,{test=false,generate=false}={}) {
-    const job=active={id,text,index:0}
+    const job=active={id,text,test,index:0}
     emit(job,'starting')
     if (!available()) return finish(job,failed)
     if (!generate) {
@@ -315,19 +403,30 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     job.pending=true
     const fail=code=>{
       if (active!==job || !job.pending) return
+      // Retry the same local voice once after a failed startup. A new
+      // worker has a fresh WASM heap. Never restart after a spoken part.
+      const resourceFailure=code==='memory' || (ios && ['worker','model','wasm-runtime','unsupported'].includes(code))
+      if(!job.relaxed && !job.parts.length && resourceFailure){
+        job.relaxed=true
+        onPressure(true)
+        onState({phase:'starting',id,text,index:0,retrying:true})
+        job.timer=host.setTimeout(()=>{if(active===job) generateAudio()},160)
+        return
+      }
       finish(job)
-      if(code==='missing' || code==='integrity') {
+      if(code==='missing' || code==='integrity' || code==='runtime-update') {
         // Lost or damaged cache requires a fresh, explicit download.
         if(!test) queued={text,id}
         status('missing',0,workerError(code))
         onNeedVoice(true)
-      } else onError(workerError(code))
+      } else report(job,workerError(code))
     }
     function append({wave,track,more}){
       if(active!==job || !job.pending) return
       if(!(wave instanceof ArrayBuffer) || wave.byteLength<=44) return fail('synthesis')
       if(typeof track?.[0]!=='string' || track[0].length!==track[1]?.length) track=undefined
       job.parts.push({clip:new Blob([wave],{type:'audio/wav'}),track})
+      if(job.relaxed && job.parts.length===1) onPressure(false)
       if(!more){
         job.pending=false
         // Cache only complete replies, in memory, for immediate replay.
@@ -335,15 +434,20 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       }
       nextPart(job)
     }
-    neural.run({text,offline:true,stream:true},{
-      fail,
-      progress:p=>{
-        if(active===job && job.pending && !job.playing && test)
-          onState({phase:'starting',id,text,index:0,progress:p})
-      },
-      part:append,
-      done:append
-    })
+    function generateAudio(){
+      const request={text,offline:true,stream:true}
+      if(job.relaxed) request.lowMemory=true
+      neural.run(request,{
+        fail,
+        progress:(p,stage)=>{
+          if(active===job && job.pending && !job.playing && !job.blocked)
+            onState({phase:'starting',id,text,index:0,progress:p,stage,retrying:job.relaxed})
+        },
+        part:append,
+        done:append
+      })
+    }
+    generateAudio()
   }
   function speak(text,id,{test=false,automatic=false}={}) {
     stop()
@@ -352,7 +456,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     if(voiceId) return synth.speak(text,id,voiceId,{exact:true})
     if((Object.hasOwn(clips,text) || text===greeting) && !(test && install.phase==='ready'))
       return playMedia(text,id)
-    if(!canNeural) return onError(workerError('unsupported'))
+    if(!canNeural) return report({text,id,test},workerError('unsupported'))
     if(install.phase==='ready') return playMedia(text,id,{test,generate:true})
     if(install.phase==='removing') return
     // During setup, keep just the latest requested reply, in memory.
@@ -373,6 +477,9 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     speak,stop,clear,unlock,check,get mode(){return voiceId?'system':'neural'},
     voices:synth.voices,onVoicesChanged:synth.onVoicesChanged,setVoice,get voiceId(){return voiceId},
     canNeural,get install(){return install},download:()=>prepare(true),cancelInstall,
-    get hasFiles(){return hasFiles},removeVoice
+    get hasFiles(){return hasFiles},removeVoice,
+    get recovery(){return recovery?.message},
+    get localAvailable(){return synth.available() && synth.voices().some(v=>v.local)},
+    retry,localOnce
   }
 }

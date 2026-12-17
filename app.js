@@ -110,6 +110,8 @@ try { autoSpeak=localStorage.getItem(voiceKey)!=='off' } catch {}
 const voice = createPlayback({
   clips,
   onInstall:refreshVoiceOptions,
+  onRecovery:showRecovery,
+  onPressure:relievePressure,
   onNeedVoice(manual){
     if(manual) showVoiceOffer=true
     refreshVoiceOffer()
@@ -126,17 +128,37 @@ const voice = createPlayback({
         button.innerHTML=event.phase==='idle'?icon('play')+'Testar áudio':icon('stop')+'Parar teste'
         if(voice.mode==='neural') {
           const progress=event.progress?(' · '+Math.floor(event.progress*100)+'%'):'…'
-          $('#audio-hint').textContent=event.phase==='starting'?'Gerando áudio'+progress:audioHint()
+          const action=event.retrying?'Tentando com menos memória':event.stage==='loading'?'Carregando a voz':'Gerando áudio'
+          $('#audio-hint').textContent=event.phase==='starting'?action+progress:audioHint()
         }
       }
     }
   },
-  onError(message) {
+  onError(message,info) {
+    if(info?.recoverable) return
     const hint=$('#audio-hint')
     if (dialog.open && hint) hint.textContent=message
     else tell(message)
   }
 })
+const recoveryPanel=document.createElement('section')
+recoveryPanel.id='voice-recovery'
+recoveryPanel.innerHTML='<p role="status"></p>'+
+  '<button class="plain" data-do="close-recovery" aria-label="Fechar aviso de áudio">'+icon('close')+'</button>'+
+  '<div><button data-do="retry-maria">Tentar com Maria</button>'+
+  '<button data-do="local-once">'+(ios?'Voz do iPhone só desta vez':'Voz local só desta vez')+'</button></div>'
+function showRecovery(){
+  const issue=voice.recovery
+  if(!state || !issue){
+    recoveryPanel.remove()
+    return
+  }
+  recoveryPanel.querySelector('p').textContent=issue
+  recoveryPanel.querySelector('[data-do="local-once"]').hidden=!voice.localAvailable
+  const anchor=dialog.open && dialog.querySelector('#audio-hint, .error')
+  if(anchor) anchor.before(recoveryPanel)
+  else $('#footer').prepend(recoveryPanel)
+}
 const voiceOffer=document.createElement('div')
 voiceOffer.id='voice-offer'
 voiceOffer.hidden=true
@@ -146,6 +168,15 @@ voiceOffer.innerHTML='<button data-do="install-maria">'+icon('download')+
 $('#footer').prepend(voiceOffer)
 let showVoiceOffer=true
 try { showVoiceOffer=localStorage.getItem('mauricio:voice-offer')!=='later' } catch {}
+function voiceDownload(){
+  const {phase,totalBytes,missingBytes,update}=voice.install
+  const partial=missingBytes>0 && missingBytes<totalBytes
+  const mb=partial?Math.max(.1,missingBytes/1e6):(totalBytes||108904837)/1e6
+  const size=mb.toLocaleString('pt-BR',{maximumFractionDigits:partial?1:0})+' MB'
+  const action=phase==='failed'?'Tentar de novo':update?'Atualizar voz da Maria':
+    partial?'Completar voz da Maria':'Baixar voz da Maria'
+  return {size,label:action+' · '+size,partial,update}
+}
 function refreshVoiceOffer(){
   const {phase,progress,message}=voice.install
   const downloading=phase==='downloading'
@@ -155,12 +186,13 @@ function refreshVoiceOffer(){
   if(voiceOffer.hidden) return
   const mainAction=voiceOffer.querySelector('[data-do="install-maria"]')
   mainAction.disabled=downloading
+  const {label,partial}=voiceDownload()
   mainAction.querySelector('strong').textContent=downloading?
     (progress>=1?'Preparando a voz da Maria…':'Baixando a voz · '+Math.floor(progress*100)+'%'):
-    (phase==='failed'?'Tentar de novo · 111 MB':'Baixar voz da Maria · 111 MB')
+    label
   voiceOffer.querySelector('.plain').setAttribute('aria-label',downloading?'Cancelar download':'Agora não')
   voiceOffer.querySelector('small').textContent=downloading?'Mantenha o app aberto.':
-    (message || 'A mesma voz em todas as respostas.')
+    (message || (partial?'Vou usar os arquivos já salvos.':'A mesma voz em todas as respostas.'))
 }
 function downloadMaria(){
   showVoiceOffer=true
@@ -177,7 +209,8 @@ function syncPortrait() {
   const label=speaking?'Parar a fala do assistente':lastReply?'Ouvir última resposta':'Ouvir a apresentação de Maria 7 Saias'
   portrait.setAttribute('aria-label',label)
   portrait.title=label
-  $('#sound-label').textContent=speaking?(speaking.phase==='starting'?'Preparando voz':'Parar áudio'):lastReply?'Ouvir de novo':'Ouvir Maria'
+  const loading=speaking?.retrying?'Tentando novamente':speaking?.stage==='loading'?'Carregando voz':'Preparando voz'
+  $('#sound-label').textContent=speaking?(speaking.phase==='starting'?loading:'Parar áudio'):lastReply?'Ouvir de novo':'Ouvir Maria'
 }
 function volumeButton(){
   voiceSwitch.setAttribute('aria-pressed',String(autoSpeak))
@@ -198,10 +231,27 @@ portrait.onclick=()=>{
   const reply=lastReply||{text:phrases.maria,key:'greeting'}
   voice.speak(reply.text,reply.key)
 }
-let portraitLoad=0, personalFace=false
+let portraitLoad=0, personalFace=false, portraitPaused=false
+// Only after a failed voice startup. Free GPU buffers during the one
+// low-memory retry, keeping the still preview until the first audio part.
+function relievePressure(paused){
+  if(paused===portraitPaused) return
+  portraitPaused=paused
+  if(!paused) {
+    if(state && !stage.hidden && !document.hidden) showPortrait()
+    return
+  }
+  portraitLoad++
+  const canvas=portrait.querySelector('canvas[data-renderer="three"]')
+  animate?.dispose?.()
+  animate=null
+  try { canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext() } catch {}
+  portrait.classList.remove('loading-face')
+  portrait.classList.add('still')
+}
 try { personalFace=server && localStorage.getItem('mauricio:face')==='personal' } catch {}
 async function showPortrait(){
-  if(animate || portrait.classList.contains('loading-face')) return
+  if(portraitPaused || animate || portrait.classList.contains('loading-face')) return
   const load=++portraitLoad
   const personal=personalFace && server
   stage.dataset.face=personal?'personal':'maria'
@@ -395,6 +445,7 @@ function voiceOptions(){
   return maria+(natural?'<optgroup label="Outras vozes do aparelho">'+natural+'</optgroup>':'')
 }
 function refreshVoiceOptions(){
+  showRecovery()
   refreshVoiceOffer()
   const field=$('#audio-mode')
   if (!field || !dialog.open) return
@@ -407,6 +458,7 @@ function refreshVoiceOptions(){
   field.disabled=removing || downloading
   $('#voice-progress').hidden=!downloading
   $('#voice-progress').value=progress
+  $('[data-do="download-voice"]').innerHTML=icon('download')+esc(voiceDownload().label)
   $('[data-do="download-voice"]').hidden=!neural || !voice.canNeural || (phase!=='missing' && phase!=='failed')
   $('[data-do="cancel-voice"]').hidden=!downloading
   $('[data-do="remove-voice"]').hidden=!voice.hasFiles || removing || downloading || phase==='checking'
@@ -426,8 +478,11 @@ function audioHint(){
   if(phase==='checking') return 'Verificando se a voz já está no aparelho…'
   if(phase==='downloading') return progress>=1?'Preparando a voz…':'Baixando a voz · '+Math.floor(progress*100)+'%. Mantenha o app aberto.'
   if(message) return message
-  if(phase==='ready') return 'A Maria lê todas as respostas no aparelho. A primeira frase pode levar alguns segundos.'
-  return 'Baixe cerca de 111 MB uma vez, de preferência pelo Wi-Fi. A Maria gera o áudio no aparelho, sem enviar suas mensagens.'
+  if(phase==='ready') return 'Voz baixada neste aparelho. A primeira frase pode levar alguns segundos.'
+  const {size,partial,update}=voiceDownload()
+  if(update) return 'A atualização da voz usa os arquivos já salvos. Faltam cerca de '+size+'.'
+  if(partial) return 'Faltam cerca de '+size+'. Vou aproveitar os arquivos salvos no aparelho.'
+  return 'Baixe cerca de '+size+' uma vez, de preferência pelo Wi-Fi. A Maria gera o áudio no aparelho, sem enviar suas mensagens.'
 }
 voice.onVoicesChanged(refreshVoiceOptions)
 dialog.addEventListener('change',event=>{
@@ -439,6 +494,7 @@ dialog.addEventListener('change',event=>{
 })
 dialog.addEventListener('close',()=>{
   if (speaking?.id===testId) stopVoice()
+  showRecovery()
 })
 function settings() {
   const commands = '<button class="row" data-do="agenda">'+icon('calendar')+'Meus lembretes</button><button class="row" data-do="email">'+icon('mail')+'Consultar Gmail</button><button class="row" data-do="reset">'+icon('new')+'Nova conversa</button>'
@@ -447,7 +503,7 @@ function settings() {
     '<select id="audio-mode" class="field" aria-label="Voz das respostas"></select>'+
     '<p class="hint" id="audio-hint" role="status"></p>'+
     '<progress hidden id="voice-progress" max="1" value="0" aria-label="Download da voz"></progress>'+
-    '<button hidden class="inline" data-do="download-voice">'+icon('download')+'Baixar voz da Maria · 111 MB</button>'+
+    '<button hidden class="inline" data-do="download-voice"></button>'+
     '<button hidden class="inline" data-do="cancel-voice">'+icon('close')+'Cancelar</button>'+
     '<div hidden id="voice-try"><label for="voice-sample">Frase de teste</label>'+
     '<input id="voice-sample" type="text" maxlength="160" autocomplete="off" value="Oi, Maurício! Como foi o seu dia?"></div>'+
@@ -625,12 +681,15 @@ async function click(button) {
   const r = state?.items.find(i=>i.id===button.dataset.id)
   switch (act) {
     case 'settings': return settings()
+    case 'retry-maria': return voice.retry()
+    case 'local-once': return voice.localOnce()
+    case 'close-recovery': return stopVoice()
     case 'dismiss-maria':
-      voice.cancelInstall()
+      voice.cancelInstall(true)
       return hideVoiceOffer()
     case 'install-maria':
     case 'download-voice': return downloadMaria()
-    case 'cancel-voice': return voice.cancelInstall()
+    case 'cancel-voice': return voice.cancelInstall(true)
     case 'remove-voice':
       stopVoice()
       return modal('Remover a voz neural?', '<p>Vou apagar só os arquivos da voz neural deste aparelho. Seus lembretes e as falas prontas da Maria continuam disponíveis.</p>'+

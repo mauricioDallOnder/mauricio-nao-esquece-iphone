@@ -105,7 +105,7 @@ export function createVoice({ onState = () => {}, onError = () => {}, host = win
     } catch { warming = null; primed = false; return false }
   }
 
-  function speak(text,id,voiceId='',{exact=false}={}) {
+  function speak(text,id,voiceId='',{exact=false,localOnly=false}={}) {
     stop()
     if (typeof text !== 'string' || !text.trim()) return false
     const job = active = {id,text,index:0}
@@ -115,7 +115,14 @@ export function createVoice({ onState = () => {}, onError = () => {}, host = win
       const {options,loaded} = portuguese(synth)
       // An empty list can mean the browser has yet to initialize on a tap.
       if (loaded && !options.length) { fail('language-unavailable'); return false }
-      const selected = options.find(item=>item.id===voiceId) || (!exact && options[0])
+      // Look up again at the moment of playback. A stale voice identifier,
+      // an empty list or a remote voice must never leak a local-only request.
+      const selected = localOnly ? options.find(item=>item.local) :
+        options.find(item=>item.id===voiceId) || (!exact && options[0])
+      if (localOnly && !selected) {
+        finish(job,false,'Não há voz local em português disponível neste aparelho.')
+        return false
+      }
       if (exact && !selected) {
         finish(job,false,'A voz escolhida não está disponível. Confira ⋯ → Voz de Maria.')
         return false
