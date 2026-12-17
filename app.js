@@ -2,7 +2,10 @@ import { parseLocal, makeICS } from './local.js'
 import { $, icon, glyph, esc, upper, format, when, inputTime, dialog, modal, tell } from './ui.js'
 
 const server = document.documentElement.dataset.mode === 'server'
-const localKey = 'lume:v1:' + new URL('.',location.href).pathname
+// Keep the existing agenda when GitHub Pages changes the project path.
+const appPath = new URL('.',location.href).pathname
+const storagePath = appPath === '/mauricio-nao-esquece-iphone/' ? '/lume-iphone/' : appPath
+const localKey = 'lume:v1:' + storagePath
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const main = $('#main')
 const message = $('#message')
@@ -59,7 +62,7 @@ function lock() {
   dialog.close()
   dialog.innerHTML = ''
   $('#footer').hidden = $('#tools').hidden = true
-  main.innerHTML = hero() + '<form class="card login" id="login"><h2>Entre no Lume</h2><p class="hint">Use a senha do seu servidor pessoal.</p><label for="password">Senha do Lume</label><input id="password" type="password" required autocomplete="current-password"><div class="actions"><button class="primary">Entrar</button></div><p role="alert" class="error"></p></form>'
+  main.innerHTML = hero() + '<form class="card login" id="login"><h2>Entre na sua conta</h2><p class="hint">Use a senha do seu servidor pessoal.</p><label for="password">Senha do app</label><input id="password" type="password" required autocomplete="current-password"><div class="actions"><button class="primary">Entrar</button></div><p role="alert" class="error"></p></form>'
 }
 async function refresh(force=false) {
   const at = version
@@ -107,7 +110,7 @@ function home() {
     row('bell','','Criar um lembrete','Escolha uma data e um horário','new')+
     row('clock','tangerine','Me avise em 30 minutos','Ajuste o título antes de salvar','timer')+
     (state.gmail.connected ? row('mail','sea','Consultar o Gmail','Pesquisar e-mails não lidos','unread') :
-      row('calendar','sea','Consultar minha agenda','Veja seus lembretes do Lume','agenda'))+
+      row('calendar','sea','Consultar minha agenda','Veja seus próximos lembretes','agenda'))+
     '</div></div>'
 }
 function agenda() {
@@ -128,7 +131,7 @@ function email() {
       '<h3>Consultar o Gmail</h3><p class="hint">'+(state.gmail.configured?
         'Conecte uma conta para ver remetentes, assuntos e prévias em modo de leitura.':
         server?'Configure a conexão com o Google no servidor para fazer buscas.':
-        'A consulta dentro do Lume precisa do servidor privado. Nesta versão, você pode abrir a caixa de entrada diretamente no Gmail.')+'</p>'+
+        'A consulta dentro do app precisa do servidor privado. Nesta versão, você pode abrir a caixa de entrada diretamente no Gmail.')+'</p>'+
       (state.gmail.configured?'<button class="primary" data-do="connect">Conectar Gmail</button>':'<a class="secondary" href="https://mail.google.com/" rel="noopener noreferrer" target="_blank">Abrir o Gmail '+icon('external')+'</a>')+'</div>'
   }
   return heading+'<form class="card" id="search"><h3>Buscar no Gmail</h3><p class="hint">Somente leitura. As prévias ficam fora da conversa com a IA.</p>'+
@@ -143,6 +146,7 @@ function render() {
   $('#footer').hidden = $('#tools').hidden = false
   $('#mode').textContent = server ? (state.ai?'IA ativa':'Sem IA') : 'Modo local'
   $('#mode').classList.toggle('live', state.ai)
+  message.placeholder = state.ai ? 'Peça algo ao assistente…' : 'Peça um lembrete…'
   $('#clear').hidden = tab !== '#inicio' || !log.length
   $('#clear').disabled = busy
   $('#composer').hidden = tab !== '#inicio'
@@ -159,7 +163,7 @@ function edit(proposal={}) {
   const title = proposal.title || ''
   modal('Novo lembrete','<form id="create"><label for="title">Lembrar de</label><input maxlength="200" id="title" value="'+esc(title)+'" required placeholder="Ex. Ligar para o dentista">'+
     '<label for="due">Data e hora</label><input required type="datetime-local" id="due" value="'+inputTime(planned)+'"><small>'+esc(zone.replaceAll('_',' '))+'</small>'+
-    '<div class="card"><h3>'+(hasPush()?'Notificação do Lume':'Sem notificação automática')+'</h3><p class="hint">'+
+    '<div class="card"><h3>'+(hasPush()?'Notificação do app':'Sem notificação automática')+'</h3><p class="hint">'+
     (hasPush()?'O servidor enviará o aviso no horário escolhido.':'Depois de salvar, adicione o evento ao Calendário e confira o alerta para ser avisado com o app fechado.')+'</p></div>'+
     '<div class="actions"><button class="secondary" type="button" data-do="close">Cancelar</button><button class="primary">Salvar lembrete</button></div></form>')
   if (!title || title === 'Lembrete') { $('#title').focus(); $('#title').select() }
@@ -186,28 +190,28 @@ function exportEvent(r) {
 }
 
 function settings() {
-  const install = '<h3>Instalar no iPhone</h3><p class="hint">Abra no Safari, toque em Compartilhar e em Adicionar à Tela de Início. Abra o Lume pelo novo ícone.</p>'
+  const install = '<h3>Instalar no iPhone</h3><p class="hint">Abra no Safari, toque em Compartilhar e em Adicionar à Tela de Início. Abra o app pelo novo ícone.</p>'
   const offline = '<div class="group"><h3>Modo local</h3><p class="hint">Os lembretes ficam nos dados deste navegador. Apagar esses dados também apaga a agenda. Itens exportados para o Calendário são independentes.</p></div>'+
     '<div class="group"><h3>IA, Gmail e notificações</h3><p class="hint">Para ativar esses recursos, use o endereço da versão com servidor pessoal. Esta versão interpreta pedidos simples de lembretes sem enviar mensagens a um servidor.</p></div>'
   if (!server) return modal('Ajustes',install+offline)
   const notifications = !state.push.configured ? '<p class="hint">Configure as chaves VAPID e o contato no servidor.</p>' :
     ios && !appMode() ? '<p class="hint">Abra o app pela Tela de Início do iPhone para permitir avisos.</p>' :
     hasPush() ? '<p class="hint">Avisos ativos neste aparelho. O conteúdo do lembrete fica oculto na tela bloqueada.</p><div class="actions"><button class="secondary" data-do="test">Testar</button><button class="secondary" data-do="unsubscribe">Desativar</button></div>' :
-    '<p class="hint">Receba um aviso mesmo com o Lume fechado.</p><button class="inline" data-do="subscribe">Ativar notificações</button>'
+    '<p class="hint">Receba um aviso mesmo com o app fechado.</p><button class="inline" data-do="subscribe">Ativar notificações</button>'
   modal('Ajustes', (appMode()?'':install)+
     '<div class="group"><h3>Notificações</h3>'+notifications+'</div>'+
     '<div class="group"><h3>Gmail</h3>'+(state.gmail.configured?
       (state.gmail.connected?'<button class="inline warn" data-do="disconnect">Desconectar Gmail</button>':'<button class="inline" data-do="connect">Conectar para leitura</button>'):
       '<p class="hint">O acesso ao Google ainda não foi configurado.</p>')+'</div>'+
-    '<div class="group"><h3>Conversa com IA</h3><p class="hint">'+(state.ai?'Pedidos que exigem IA incluem até oito mensagens recentes da conversa com IA e suas preferências. O Lume não envia os resultados do Gmail à OpenAI.':'Configure a chave da OpenAI no servidor para ativar a IA.')+'</p>'+
+    '<div class="group"><h3>Conversa com IA</h3><p class="hint">'+(state.ai?'Pedidos que exigem IA incluem até oito mensagens recentes da conversa com IA e suas preferências. O app não envia os resultados do Gmail à OpenAI.':'Configure a chave da OpenAI no servidor para ativar a IA.')+'</p>'+
     '<form id="memory"><label for="notes">O que a IA deve lembrar?</label><textarea class="field" rows="3" maxlength="800" id="notes" placeholder="Ex. Prefiro respostas curtas.">'+esc(state.memory)+'</textarea><button class="inline">Salvar preferências</button></form></div>'+
-    '<div class="group"><button class="inline warn" data-do="logout">Sair do Lume</button></div>')
+    '<div class="group"><button class="inline warn" data-do="logout">Sair da conta</button></div>')
 }
 async function enablePush() {
-  if (!window.Notification || !('serviceWorker' in navigator) || !window.PushManager) throw Error('Abra o Lume pela Tela de Início em um aparelho compatível.')
-  if (await Notification.requestPermission() !== 'granted') throw Error('Permita notificações do Lume nos ajustes do aparelho.')
+  if (!window.Notification || !('serviceWorker' in navigator) || !window.PushManager) throw Error('Abra o app pela Tela de Início em um aparelho compatível.')
+  if (await Notification.requestPermission() !== 'granted') throw Error('Permita notificações do app nos ajustes do aparelho.')
   const reg = await navigator.serviceWorker.getRegistration()
-  if (!reg?.active || !reg.pushManager) throw Error('Reabra o Lume e tente outra vez.')
+  if (!reg?.active || !reg.pushManager) throw Error('Reabra o app e tente outra vez.')
   const key = state.push.publicKey.replace(/-/g,'+').replace(/_/g,'/')
   const applicationServerKey = Uint8Array.from(atob(key), c=>c.charCodeAt(0))
   const existing = await reg.pushManager.getSubscription()
@@ -254,7 +258,7 @@ async function send() {
     } else if (intent.type === 'reply') answer(intent.text)
     else if (intent.type === 'list') {
       const items = current()
-      answer(items.length?'Seus próximos lembretes no Lume.':'Você não tem lembretes agendados no Lume.')
+      answer(items.length?'Seus próximos lembretes.':'Você não tem lembretes agendados.')
       items.forEach(item=>log.push({id:item.id}))
     } else if (intent.type === 'reminder') {
       answer('Confira o título e o horário antes de salvar.')
@@ -326,7 +330,7 @@ async function click(button) {
       return
     }
     case 'remove':
-      if (r) modal('Excluir lembrete?', '<h3>'+esc(r.title)+'</h3><p class="hint">Uma cópia exportada para o Calendário continuará lá.</p><div class="actions"><button class="secondary" data-do="close">Voltar</button><button class="primary red" data-do="delete" data-id="'+esc(r.id)+'">Excluir do Lume</button></div>')
+      if (r) modal('Excluir lembrete?', '<h3>'+esc(r.title)+'</h3><p class="hint">Uma cópia exportada para o Calendário continuará lá.</p><div class="actions"><button class="secondary" data-do="close">Voltar</button><button class="primary red" data-do="delete" data-id="'+esc(r.id)+'">Excluir da agenda</button></div>')
       return
     case 'delete':
       if (!r) return dialog.close()
@@ -334,7 +338,7 @@ async function click(button) {
       else saveLocal(readLocal().items.filter(item=>item.id!==r.id))
       dialog.close()
       render()
-      return tell('Lembrete excluído do Lume.')
+      return tell('Lembrete excluído da agenda.')
     case 'subscribe': await enablePush(); render(); return settings()
     case 'unsubscribe': await disablePush(); render(); return settings()
     case 'test':

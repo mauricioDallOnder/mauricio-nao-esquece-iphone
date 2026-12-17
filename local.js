@@ -82,7 +82,7 @@ const mask = (s, match) => s.slice(0, match.index) + ' '.repeat(match[0].length)
 
 export function parseLocal(text, now = new Date()) {
   let original = text.normalize('NFC').trim().replace(/\s+/g, ' ')
-  const start = fold(original).replace(/^(?:lume[,! ]+)?(?:por favor[, ]+)?/, '')
+  const start = fold(original).replace(/^(?:(?:mauricio nao esquece|lume)[,! ]+)?(?:por favor[, ]+)?/, '')
   if (list.test(start) || /^(?:o que tenho|tenho algo) (?:agendado|na agenda)\??$/.test(start)) return { type: 'list' }
   const command = start.match(order)
   const body = start.slice(command?.[0].length ?? 0)
@@ -151,7 +151,7 @@ export function makeICS({ id, title, due }) {
   const date = stamp(new Date(due))
   const summary = escapeText(title || 'Lembrete')
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Lume//Lembretes//PT-BR', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mauricio nao esquece//Lembretes//PT-BR', 'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT', 'UID:' + escapeText(id || date) + '@lume.local', 'DTSTAMP:' + stamp(new Date()),
     'DTSTART:' + date, 'DURATION:PT15M', 'TRANSP:TRANSPARENT', 'SUMMARY:' + summary,
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0S', 'DESCRIPTION:' + summary, 'END:VALARM',

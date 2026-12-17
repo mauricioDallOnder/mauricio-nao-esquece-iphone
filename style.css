@@ -26,7 +26,16 @@ small,.hint{display:block;color:var(--sub);font-size:14px;line-height:1.5}
 #shell{width:min(100%,720px);height:100vh;height:100dvh;margin:auto;display:flex;flex-direction:column;--pad:clamp(18px,5.25vw,32px);padding-top:env(safe-area-inset-top)}
 header,.tools,.brand,.round,.plain,.send,.badge,.row,.glyph,.bar,nav,nav a,.actions,.primary,.secondary,.inline{display:flex;align-items:center}
 header{flex:none;padding:12px var(--pad) 14px;justify-content:space-between}
-.brand{font-size:30px;gap:8px;letter-spacing:-1.6px}
+.brand{font-size:clamp(23px,4.35vw,29px);gap:8px;letter-spacing:-1px;line-height:1.04;white-space:nowrap}
+@media(max-width:559px){
+  .brand{font-size:22px;gap:7px;letter-spacing:-.7px}
+  .brand-rest{display:block;font-size:18px;letter-spacing:-.35px}
+  .tools{gap:7px}
+}
+@media(max-width:369px){
+  header:has(#clear:not([hidden])) .badge{display:none}
+  .brand svg{max-width:28px}
+}
 .brand svg{height:33px;width:33px}
 .tools{gap:10px}
 .round,.plain,.send,.glyph{justify-content:center;flex:none;width:44px;height:44px;border-radius:50%}

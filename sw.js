@@ -1,6 +1,6 @@
 const scope = self.registration.scope
 const cachePrefix = 'lume:' + scope + ':'
-const cacheName = cachePrefix + 'v1'
+const cacheName = cachePrefix + 'v2'
 const resources = ['./','./index.html','./style.css','./app.js','./ui.js','./local.js','./sky.svg','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./manifest.webmanifest']
 const publicUrls = new Set(resources.map(path => new URL(path, scope).href))
 self.addEventListener('install', event => event.waitUntil(
@@ -25,8 +25,8 @@ self.addEventListener('fetch', event => {
 self.addEventListener('push', event => {
   let payload = {}
   try { payload = event.data.json() } catch {}
-  event.waitUntil(self.registration.showNotification('Lume', {
-    body:payload.body || 'Abra o Lume para ver o aviso.', tag:payload.tag || 'lume',
+  event.waitUntil(self.registration.showNotification('Mauricio nao esquece', {
+    body:payload.body || 'Abra o app para ver o aviso.', tag:payload.tag || 'mauricio-nao-esquece',
     icon:new URL('icon-192.png',scope).href, data:{id:payload.tag}
   }))
 })
