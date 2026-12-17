@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#101016">
+  <meta name="theme-color" content="#030910">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Mauricio nao esquece">
   <meta name="referrer" content="no-referrer">
@@ -18,27 +18,26 @@
 <body>
   <div id="shell">
     <header>
-      <img class="avatar" src="./icon-192.png" alt="">
-      <div class="identity"><h1 class="brand">Mauricio nao esquece</h1><span id="mode">Assistente pessoal</span></div>
+      <img class="avatar" src="./icon.svg" alt="">
+      <div class="identity"><h1 class="brand">Mauricio nao esquece</h1><span id="mode">Maria 7 Saias</span></div>
       <div id="tools" hidden>
         <button id="voice" class="round" aria-label="Voz automática" aria-pressed="true"></button>
         <button id="settings" class="round" data-icon="more" aria-label="Opções da conversa"></button>
       </div>
     </header>
     <div id="stage" data-phase="idle" hidden>
-      <div class="constellation" aria-hidden="true">
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-      </div>
       <button id="portrait" aria-label="Ouvir saudação">
-        <span class="orbit" aria-hidden="true"></span>
-        <span id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="listen" aria-hidden="true">
+          <span id="meter"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span id="sound-label">Ouvir Maria</span>
+        </span>
       </button>
     </div>
     <main id="main"><p class="loading">Abrindo a conversa…</p></main>
     <footer hidden id="footer">
       <form id="composer">
         <button type="button" class="plain" id="quick" aria-label="Novo lembrete" data-icon="plus"></button>
-        <textarea id="message" rows="1" placeholder="Mensagem" maxlength="2000" aria-label="Mensagem"></textarea>
+        <textarea id="message" rows="1" placeholder="Mensagem para Maria" maxlength="2000" aria-label="Mensagem"></textarea>
         <button class="send" data-icon="send" aria-label="Enviar"></button>
       </form>
     </footer>

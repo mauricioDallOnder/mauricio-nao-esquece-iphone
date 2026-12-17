@@ -9,13 +9,39 @@ function errorMessage(code) {
   return 'Não consegui reproduzir a mensagem. Confira o áudio do aparelho e tente novamente.'
 }
 
+// Web Speech exposes no gender or quality fields. Use names only as hints.
+// Prefer local speech, then Brazilian Portuguese and natural feminine voices.
+function score(voice,lang) {
+  const label = [voice.name,voice.voiceURI].join(' ').normalize('NFD')
+    .replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z]+/g,' ')
+  const feminine = /\b(luciana|francisca|maria|fernanda|camila|isabela|vitoria|brenda|leticia|thalita|raquel|joana|feminina|female)\b/.test(label)
+  const effect = /\b(novelty|espeak|eloquence|grandma|grandpa|shelley|flo|reed|eddy|rocko|sandy)\b/.test(label)
+  const quality = /\b(premium|neural|natural)\b/.test(label) ? 8 :
+    /\b(enhanced|aprimorada|aprimorado|melhorada|siri)\b/.test(label) ? 5 : 0
+  return (voice.localService===false ? 0 : 128) + (/^pt-br(?:-|$)/i.test(lang) ? 32 : 0) +
+    (feminine ? 16 : 0) + quality + (voice.default ? 1 : 0) - (effect ? 64 : 0)
+}
+
 function portuguese(synth) {
-  let voices
-  try { voices = synth.getVoices() } catch { return }
-  const lang = v => v.lang?.replaceAll('_','-').toLowerCase()
-  const pt = voices.filter(v => /^pt(?:-|$)/.test(lang(v)))
-  return pt.find(v => lang(v) === 'pt-br' && v.localService) ||
-    pt.find(v => v.localService) || pt.find(v => lang(v) === 'pt-br') || pt[0]
+  let all = []
+  try { all = Array.from(synth.getVoices()) } catch {}
+  const entries = []
+  for (const voice of all) {
+    const lang = voice.lang?.replaceAll('_','-')
+    if (!/^pt(?:-|$)/i.test(lang)) continue
+    const local = voice.localService!==false
+    const name = voice.name || 'Português'
+    const id = voice.voiceURI || [lang,name,local?'local':'online'].join(':')
+    entries.push({voice,id,name,lang,local,score:score(voice,lang)})
+  }
+  entries.sort((a,b)=>b.score-a.score)
+  const seen = new Set()
+  const options = entries.filter(entry=>{
+    if (seen.has(entry.id)) return false
+    seen.add(entry.id)
+    return true
+  })
+  return {options,loaded:all.length>0}
 }
 
 export function createVoice({ onState = () => {}, onError = () => {}, host = window } = {}) {
@@ -26,6 +52,14 @@ export function createVoice({ onState = () => {}, onError = () => {}, host = win
   } catch { /* Some browser policies block access entirely. */ }
   const available = () => typeof Utterance === 'function' &&
     typeof synth?.speak === 'function' && typeof synth.cancel === 'function'
+  // Some engines start populating the list only on the first getVoices call.
+  try { synth?.getVoices?.() } catch {}
+  const voices = () => portuguese(synth).options.map(({id,name,lang,local},i)=>
+    ({id,name,lang,local,preferred:i===0}))
+  function onVoicesChanged(fn) {
+    synth?.addEventListener?.('voiceschanged',fn)
+    return ()=>synth?.removeEventListener?.('voiceschanged',fn)
+  }
   const later = host.setTimeout?.bind(host) ?? setTimeout
   const clear = host.clearTimeout?.bind(host) ?? clearTimeout
   const emit = (job,phase) => onState({phase,id:job.id,text:job.text,index:job.index})
@@ -71,19 +105,23 @@ export function createVoice({ onState = () => {}, onError = () => {}, host = win
     } catch { warming = null; primed = false; return false }
   }
 
-  function speak(text,id) {
+  function speak(text,id,voiceId='') {
     stop()
     if (typeof text !== 'string' || !text.trim()) return false
     const job = active = {id,text,index:0}
     if (!available()) { finish(job,false,unavailable); return false }
     const fail = code => finish(job,true,errorMessage(code))
     try {
-      // Retain a strong reference until the browser finishes or cancels the utterance.
-      const phrase = job.phrase = new Utterance(text)
-      const voice = portuguese(synth)
-      if (voice) phrase.voice = voice
-      phrase.lang = voice?.lang?.replaceAll('_','-') || 'pt-BR'
-      phrase.rate = 1
+      const {options,loaded} = portuguese(synth)
+      // An empty list can mean the browser has yet to initialize on a tap.
+      if (loaded && !options.length) { fail('language-unavailable'); return false }
+      const selected = options.find(item=>item.id===voiceId) || options[0]
+      // Preserve character positions for lip sync, even with the spoken accent.
+      const phrase = job.phrase = new Utterance(text.replace(/\bmauricio\b/gi,'Maurício'))
+      if (selected) phrase.voice = selected.voice
+      phrase.lang = selected?.lang || 'pt-BR'
+      phrase.rate = 0.96
+      phrase.pitch = 1
       phrase.volume = 1
       const started = () => {
         if (active !== job || job.started) return
@@ -114,5 +152,5 @@ export function createVoice({ onState = () => {}, onError = () => {}, host = win
       return !job.failed
     } catch { fail('failed'); return false }
   }
-  return { speak, stop, unlock, available }
+  return { speak, stop, unlock, available, voices, onVoicesChanged }
 }

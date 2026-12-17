@@ -1,4 +1,5 @@
 import { createPlayback, greeting } from './audio.js'
+import { clips, phrases } from './phrases.js'
 import { parseLocal, makeICS } from './local.js'
 import { $, icon, esc, format, when, inputTime, dialog, modal, tell } from './ui.js'
 
@@ -52,7 +53,7 @@ async function action(path, body={}) {
   if (state) { state = updated; version++ }
 }
 let device = {registered:false,showPreview:false}, speaking, focusId
-const appMeta = () => state.ai ? 'Assistente pessoal' : server ? 'Conversa privada · Lembretes' : 'Modo local'
+const appMeta = () => 'Maria 7 Saias'
 const autoAlerts = () => hasPush() && state.push.scheduled !== false
 const clock = value => format(value,{hour:'2-digit',minute:'2-digit'})
 const time = value => '<time>'+clock(value)+'</time>'
@@ -64,6 +65,10 @@ function lock() {
   lastReply=null
   stage.hidden=true
   voice.clear()
+  portraitLoad++
+  if(animate?.dispose) {animate.dispose();animate=null}
+  portrait.classList.remove('loading-face')
+  $('#shell').classList.remove('intro')
   state = null
   log = []; history = []; message.value = ''
   dialog.close()
@@ -103,7 +108,7 @@ const testId='voice-test'
 let autoSpeak=true, animate, lastReply, sequence=0, generation=0
 try { autoSpeak=localStorage.getItem(voiceKey)!=='off' } catch {}
 const voice = createPlayback({
-  ios,
+  clips,
   onState(event) {
     const changed = speaking?.id !== event.id || event.phase==='idle'
     speaking=event.phase==='idle'?null:event
@@ -123,9 +128,10 @@ const voice = createPlayback({
 })
 function syncPortrait() {
   animate?.({...speaking,phase:speaking?.phase||'idle',busy})
-  const label=speaking?'Parar a fala do assistente':lastReply?'Ouvir última resposta':'Ouvir saudação'
+  const label=speaking?'Parar a fala do assistente':lastReply?'Ouvir última resposta':'Ouvir a apresentação de Maria 7 Saias'
   portrait.setAttribute('aria-label',label)
   portrait.title=label
+  $('#sound-label').textContent=speaking?(speaking.phase==='starting'?'Preparando voz':'Parar áudio'):lastReply?'Ouvir de novo':'Ouvir Maria'
 }
 function volumeButton(){
   voiceSwitch.setAttribute('aria-pressed',String(autoSpeak))
@@ -142,13 +148,42 @@ voiceSwitch.onclick=()=>{
 }
 portrait.onclick=()=>{
   if (speaking) return stopVoice()
-  const reply=lastReply||{text:greeting,key:'greeting'}
+  const reply=lastReply||{text:phrases.maria,key:'greeting'}
   voice.speak(reply.text,reply.key)
 }
-import('./portrait.js').then(({attachPortrait})=>{
-  animate=attachPortrait(portrait)
-  syncPortrait()
-}).catch(()=>{portrait.classList.add('still')})
+let portraitLoad=0, personalFace=false
+try { personalFace=server && localStorage.getItem('mauricio:face')==='personal' } catch {}
+async function showPortrait(){
+  if(animate || portrait.classList.contains('loading-face')) return
+  const load=++portraitLoad
+  const personal=personalFace && server
+  stage.dataset.face=personal?'personal':'maria'
+  portrait.classList.add('loading-face')
+  try {
+    const image=new Image()
+    image.src='./maria.webp'
+    const [module]=await Promise.all([import('./portrait.js'),image.decode()])
+    if(load!==portraitLoad || !state) return
+    animate=module.attachMaria(portrait,image)
+    portrait.classList.remove('still')
+    syncPortrait()
+  } catch {
+    if(load===portraitLoad) {
+      portrait.classList.add('still')
+      if(personal) tell('Não consegui carregar o retrato. Escolha Maria em Aparência.')
+    }
+  } finally { if(load===portraitLoad) portrait.classList.remove('loading-face') }
+}
+function selectFace(value){
+  if (!server) return
+  personalFace=value==='personal'
+  try { localStorage.setItem('mauricio:face',personalFace?'personal':'maria') } catch {}
+  portraitLoad++
+  animate?.dispose?.()
+  animate=null
+  portrait.classList.remove('loading-face')
+  showPortrait()
+}
 function replay(entry) {
   const active=speaking?.id===entry.key
   return '<button class="replay" data-do="replay" data-key="'+entry.key+'" aria-label="'+
@@ -172,13 +207,16 @@ function speakReply(entry) {
 }
 function smallTalk(text){
   const key=text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[?!.,]+/g,'').trim()
-  if (/^(oi|ola|bom dia|boa tarde|boa noite|e ai)( mauricio)?$/.test(key)) return greeting
-  if (/^(oi |ola )?(tudo bem|como (vai|voce esta|voce ta))$/.test(key)) return 'Tudo bem por aqui, Mauricio! Como posso te ajudar hoje?'
-  if (/^(quem e voce|qual (e )?(o )?seu nome|o que voce (faz|sabe fazer))$/.test(key)) return 'Sou o seu assistente de lembretes. Posso te ajudar a organizar os compromissos e ler os avisos em voz alta.'
-  if (/^(fale comigo|fala comigo|voce (me escuta|fala)|teste( de voz)?)$/.test(key)) return 'Oi, Mauricio! Estou aqui. Escreva uma mensagem e eu respondo em voz alta.'
-  if (/^(obrigado|obrigada|valeu|muito obrigado)$/.test(key)) return 'De nada, Mauricio!'
-  if (/^(que horas sao|que hora e|horas)$/.test(key)) return 'Agora são '+clock(new Date())+'.'
-  if (/^(que dia e hoje|qual (e )?a data de hoje)$/.test(key)) return 'Hoje é '+format(new Date(),{weekday:'long',day:'numeric',month:'long'})+'.'
+  if (/^quem e (a )?maria (7|sete) saias$/.test(key)) return phrases.maria
+  const addressed=key.replace(/^(?:(?:oi|ola) )?maria(?: (?:7|sete) saias)?(?: |$)/,'').replace(/ maria(?: (?:7|sete) saias)?$/,'')
+  if (/^(bom dia|boa tarde|boa noite)( mauricio)?$/.test(addressed)) return addressed.startsWith('bom')?phrases.dia:addressed.startsWith('boa tarde')?phrases.tarde:phrases.noite
+  if (/^(oi|ola)( mauricio)?$/.test(addressed) || !addressed) return greeting
+  if (/^(oi |ola )?(tudo bem|como (vai|voce esta|voce ta))$/.test(addressed)) return phrases.tudo
+  if (/^(quem e voce|se apresente|qual (e )?(o )?seu nome|o que voce (faz|sabe fazer))$/.test(addressed)) return phrases.maria
+  if (/^(fale comigo|fala comigo|voce (me escuta|fala)|teste( de voz| de audio)?)$/.test(addressed)) return phrases.testemaria
+  if (/^(obrigado|obrigada|valeu|muito obrigado)$/.test(addressed)) return phrases.obrigado
+  if (/^(que horas sao|que hora e|horas)$/.test(addressed)) return 'Agora são '+clock(new Date())+'.'
+  if (/^(que dia e hoje|qual (e )?a data de hoje)$/.test(addressed)) return 'Hoje é '+format(new Date(),{weekday:'long',day:'numeric',month:'long'})+'.'
 }
 function calendarAction(r,label) {
   const id=esc(r.id)
@@ -221,7 +259,7 @@ function thread() {
   entries.sort((a,b)=>a.at-b.at)
   let html='',lastDay=''
   if (!entries.length) {
-    html='<article class="welcome"><h2>Oi, Mauricio!</h2><p>O que você quer lembrar?</p><button class="example" data-do="example">'+icon('clock')+'<span>Me lembre de beber água em 30 minutos</span>'+icon('right')+'</button></article>'
+    html='<article class="welcome"><h2>Oi, Mauricio<span>.</span></h2><p>O que você quer lembrar?</p><button class="example" data-do="example">'+icon('clock')+'<span>Me lembre de beber água em 30 minutos</span></button></article>'
   }
   for(const entry of entries) {
     const day = new Date(entry.at).toDateString()
@@ -239,6 +277,7 @@ function render(scroll=true) {
   if (!state) return
   const top = main.scrollTop
   stage.hidden=$('#footer').hidden = $('#tools').hidden = false
+  showPortrait()
   $('#mode').textContent = appMeta()
   $('.send').disabled = busy
   main.innerHTML = thread()
@@ -247,7 +286,7 @@ function render(scroll=true) {
   shownDue=dueIds()
   const focused = focusId && [...main.querySelectorAll('[data-reminder]')].find(el=>el.dataset.reminder===focusId)
   if (focused) focused.scrollIntoView({block:'center'})
-  else main.scrollTop = scroll ? main.scrollHeight : top
+  else main.scrollTop = $('.welcome')?0:scroll ? main.scrollHeight : top
   focusId=null
 }
 function showSchedule() {
@@ -299,24 +338,47 @@ function exportEvent(r) {
   setTimeout(()=>URL.revokeObjectURL(url),90000)
 }
 
-const audioHint='Sem som? Aumente o volume durante o teste e confira a saída de áudio do iPhone.'
+function voiceOptions(){
+  const current=voice.voices()
+  const auto='<option value="system">Maria 7 Saias · Automática</option>'
+  const natural=current.map(v=>'<option value="speaker:'+esc(v.id)+'">'+esc(v.name)+' · '+esc(v.lang)+(v.local?'':' · online')+'</option>').join('')
+  const media='<option value="media">Maria + leitor básico</option>'
+  return (voice.hasSystem?auto+natural:'')+media
+}
+function refreshVoiceOptions(){
+  const field=$('#audio-mode')
+  if (!field) return
+  field.innerHTML=voiceOptions()
+  const selected=voice.mode==='media'?'media':voice.voiceId?'speaker:'+voice.voiceId:'system'
+  field.value=selected
+  if(field.selectedIndex<0) field.value='system'
+  $('#audio-hint').textContent=audioHint()
+}
+function audioHint(){
+  if(voice.mode==='media') return 'Maria fala as respostas prontas. O leitor básico lê os outros textos com voz robótica.'
+  if(voice.voiceId && voice.voices().some(v=>v.id===voice.voiceId)) return 'Esta voz vai ler todas as respostas.'
+  return 'Maria fala as respostas prontas. Para textos personalizados, uso uma voz em português do aparelho.'
+}
+voice.onVoicesChanged(refreshVoiceOptions)
 dialog.addEventListener('change',event=>{
+  if (event.target.id==='face-mode') return selectFace(event.target.value)
   if (event.target.id!=='audio-mode') return
-  voice.setMode(event.target.value)
-  $('#audio-hint').textContent=audioHint
+  const value=event.target.value
+  voice.setMode(value==='media'?'media':'system')
+  voice.setVoice(value.startsWith('speaker:')?value.slice(8):'')
+  $('#audio-hint').textContent=audioHint()
 })
 dialog.addEventListener('close',()=>{ if (speaking?.id===testId) stopVoice() })
 function settings() {
   const commands = '<button class="row" data-do="agenda">'+icon('calendar')+'Meus lembretes</button><button class="row" data-do="email">'+icon('mail')+'Consultar Gmail</button><button class="row" data-do="reset">'+icon('new')+'Nova conversa</button>'
   const install = '<div class="group"><h3>Usar no iPhone</h3><p class="hint">No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Abra o app pelo ícone instalado.</p></div>'
-  const audioPrefs = '<div class="group"><h3>Áudio</h3>'+
-    '<select id="audio-mode" class="field" aria-label="Voz das respostas">'+
-    '<option value="media" '+(voice.mode==='media'?'selected':'')+'>Voz do app</option>'+
-    (voice.hasSystem?'<option value="system" '+(voice.mode==='system'?'selected':'')+'>Voz do sistema</option>':'')+
-    '</select><button class="inline" data-do="test-audio">'+icon('play')+'Testar áudio</button>'+
-    '<p class="hint" id="audio-hint" role="status">'+audioHint+'</p></div>'
+  const audioPrefs = '<div class="group"><h3>Voz de Maria</h3>'+
+    '<select id="audio-mode" class="field" aria-label="Voz das respostas"></select>'+
+    '<button class="inline" data-do="test-audio">'+icon('play')+'Testar áudio</button>'+
+    '<p class="hint" id="audio-hint" role="status"></p></div>'+
+    (server?'<div class="group"><h3>Aparência</h3><select class="field" id="face-mode" aria-label="Aparência da assistente"><option value="maria">Maria 7 Saias</option><option value="personal" '+(personalFace?'selected':'')+'>Meu retrato</option></select></div>':'')
   const offline = '<div class="group"><h3>Modo local</h3><p class="hint">Os lembretes ficam neste navegador. Para ter um aviso com o app fechado, adicione o evento ao Calendário e confirme o alerta.</p></div>'
-  if (!server) return modal('Conversa',commands+audioPrefs+offline+(appMode()?'':install))
+  if (!server) { modal('Conversa',commands+audioPrefs+offline+(appMode()?'':install)); return refreshVoiceOptions() }
   const preview='<label class="toggle"><input id="preview" type="checkbox" '+(device.showPreview?'checked':'')+'>Mostrar texto do lembrete</label><small>O texto pode aparecer na tela bloqueada.</small>'
   const notifications = state.push.scheduled===false ?
     '<p class="hint">Depois de salvar um lembrete, toque em Adicionar ao Calendário. Confirme o evento com alerta no horário. Para receber avisos com o app fechado, permita as notificações do Calendário nos Ajustes do iPhone.</p>' :
@@ -334,6 +396,7 @@ function settings() {
     '<div class="group"><h3>Conversa com IA</h3><p class="hint">'+(state.ai?'A IA recebe suas preferências e até oito mensagens recentes da conversa com IA. As prévias do Gmail ficam de fora.':'O servidor ainda não tem uma chave da OpenAI ativa.')+'</p>'+
     '<form id="memory"><label for="notes">Preferências do assistente</label><textarea class="field" rows="3" maxlength="800" id="notes" placeholder="Ex. Prefiro respostas curtas.">'+esc(state.memory)+'</textarea><button class="inline">Salvar preferências</button></form></div>'+
     '<div class="group">'+(privateApp?'<a class="inline warn" target="_top" href="/signout-with-chatgpt">Sair da conta</a>':'<button class="inline warn" data-do="logout">Sair da conta</button>')+'</div>')
+  refreshVoiceOptions()
 }
 async function setDevice() {
   const showPreview=Boolean($('#preview')?.checked)
@@ -368,10 +431,10 @@ function reset() {
   sizeInput()
   render()
 }
-function answer(text) {
-  const reply={text,key:'reply-'+(++sequence),at:Date.now()}
+function answer(text,audioText=text) {
+  const reply={text,audioText,key:'reply-'+(++sequence),at:Date.now()}
   log.push(reply)
-  speakReply(reply)
+  speakReply({...reply,text:audioText})
 }
 async function send() {
   const text = message.value.trim()
@@ -386,13 +449,14 @@ async function send() {
   busy = true
   render()
   try {
-    let intent = parseLocal(text)
-    const casual = !intent && !state.ai && smallTalk(text)
+    const request=text.replace(/^maria(?: (?:7|sete) saias)?[,:! ]+\s*/i,'') || text
+    let intent = parseLocal(request)
+    const casual = !intent && smallTalk(text)
     if (casual) intent={type:'reply',text:casual}
-    if (!intent && /^(?:ver |mostrar |consultar |buscar |ler |abrir )?(?:meus |os )?(?:e-?mails?|gmail)(?: não lidos)?[?!.]*$/i.test(text)) {
+    if (!intent && /^(?:ver |mostrar |consultar |buscar |ler |abrir )?(?:meus |os )?(?:e-?mails?|gmail)(?: não lidos)?[?!.]*$/i.test(request)) {
       intent = {type:'email',query:/não lidos/i.test(text)?'is:unread':'in:inbox'}
     }
-    if ((!intent || intent.type==='reply') && state.ai) {
+    if (!casual && (!intent || intent.type==='reply') && state.ai) {
       if (autoSpeak) voice.unlock()
       intent = await api('plan',{message:text,history:history.slice(-8),timeZone:zone})
       if (context!==generation || !state) return
@@ -401,14 +465,14 @@ async function send() {
       history = history.slice(-8)
     }
     if (!intent) {
-      answer('Posso criar ou listar lembretes. Tente “me lembre de ligar amanhã às 9h” ou “meus compromissos”. A conversa com IA precisa do servidor configurado.')
+      answer(phrases.ajuda)
     } else if (intent.type === 'reply') answer(intent.text)
     else if (intent.type === 'list') {
       showSchedule()
     } else if (intent.type === 'reminder') {
       const day=format(intent.due,{weekday:'long',day:'numeric',month:'long'})
       const hour=clock(intent.due)
-      answer('Posso te lembrar de '+intent.title+'? Confira o horário de '+day+', às '+hour+', e confirme para salvar.')
+      answer('Posso te lembrar de '+intent.title+'? Confira o horário de '+day+', às '+hour+', e confirme para salvar.',phrases.lembrete)
       edit(intent)
     } else if (intent.type === 'email') {
       answer(state.gmail.connected?'Confirme a busca para eu consultar o Gmail.':'Primeiro, conecte o Gmail para consultar suas mensagens.')
@@ -478,8 +542,8 @@ async function click(button) {
     case 'settings': return settings()
     case 'test-audio':
       if (speaking?.id===testId) return stopVoice()
-      $('#audio-hint').textContent=audioHint
-      return voice.speak(greeting,testId)
+      $('#audio-hint').textContent=audioHint()
+      return voice.speak(phrases.testemaria,testId,{test:true})
     case 'close': return dialog.close()
     case 'new': return edit()
     case 'agenda': return showSchedule()
@@ -488,7 +552,7 @@ async function click(button) {
       const row=log.find(l=>l.key===button.dataset.key)
       if (row && !row.mine) {
         if (speaking?.id===row.key) stopVoice()
-        else voice.speak(row.text,row.key)
+        else voice.speak(row.audioText||row.text,row.key)
       }
       return
     }
