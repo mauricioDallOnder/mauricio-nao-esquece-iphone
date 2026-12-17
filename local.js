@@ -147,14 +147,22 @@ function foldLine(line) {
 }
 const stamp = date => date.toISOString().replace(/[-:]|\.\d{3}/g, '')
 
-export function makeICS({ id, title, due }) {
+export function makeICS({ id, title, due }, appURL) {
   const date = stamp(new Date(due))
   const summary = escapeText(title || 'Lembrete')
+  let link = []
+  if (appURL && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id)) {
+    const url = new URL('.',appURL)
+    if (url.protocol==='https:' && !url.username && !url.password) {
+      url.hash = 'lembrete-' + id
+      link = ['URL:' + url.href, 'DESCRIPTION:' + escapeText('Abrir a conversa e ouvir o lembrete\n' + url.href)]
+    }
+  }
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mauricio nao esquece//Lembretes//PT-BR', 'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT', 'UID:' + escapeText(id || date) + '@lume.local', 'DTSTAMP:' + stamp(new Date()),
     'DTSTART:' + date, 'DURATION:PT15M', 'TRANSP:TRANSPARENT', 'SUMMARY:' + summary,
-    'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0S', 'DESCRIPTION:' + summary, 'END:VALARM',
+    ...link, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0S', 'DESCRIPTION:' + summary, 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR',
   ].map(foldLine).join('\r\n') + '\r\n'
 }

@@ -126,6 +126,12 @@ function say(r) {
   speechSynthesis.speak(phrase)
   updateVoices()
 }
+function calendarAction(r,label) {
+  const id=esc(r.id)
+  const inner=icon('calendar')+label
+  if (ios && privateApp) return '<a class="inline add-event" href="./api/calendar/'+encodeURIComponent(r.id)+'.ics">'+inner+'</a>'
+  return '<button class="inline add-event" data-do="export" data-id="'+id+'">'+inner+'</button>'
+}
 function reminder(r,due,at) {
   const active = r.id===focusId
   const text = due ? 'Hora do seu lembrete' : 'Lembrete salvo'
@@ -134,7 +140,7 @@ function reminder(r,due,at) {
   return '<article class="bubble reminder'+(due?' due':'')+(active?' focus':'')+'" data-reminder="'+esc(r.id)+'">'+
     '<div class="eyebrow">'+icon(due?'bell':'clock')+text+'</div><button class="item" data-do="details" data-id="'+esc(r.id)+'"><span><strong>'+esc(r.title)+'</strong><small>'+when(r.due)+'</small></span>'+icon('more')+'</button>'+
     (delivery?'<small>'+esc(delivery)+'</small>':'')+
-    (!due && !autoAlerts()?'<button class="inline" data-do="details" data-id="'+esc(r.id)+'">Opções de aviso</button>':'')+
+    (!due && !autoAlerts()?calendarAction(r,'Adicionar ao Calendário')+'<button class="inline" data-do="details" data-id="'+esc(r.id)+'">Opções de aviso</button>':'')+
     sound(r)+time(at)+'</article>'
 }
 function emails(items) {
@@ -155,7 +161,7 @@ function thread() {
   if (focusId && !unread.some(r=>r.id===focusId) && prior.some(r=>r.id===focusId)) unread.push(getItem(focusId))
   for (const item of unread) entries.push({id:item.id,due:true,at:Date.parse(item.due)})
   if (!log.length) {
-    const next=current()[0]
+    const next=current().find(i=>i.id===focusId)||current()[0]
     if (next) entries.push({id:next.id,at:today})
   }
   entries.sort((a,b)=>a.at-b.at)
@@ -221,13 +227,13 @@ function details(r) {
   modal('Lembrete', '<h3>'+esc(r.title)+'</h3><p>'+when(r.due)+'</p>'+
     (future? '<div class="card"><h3>'+(autoAlerts()?'Aviso programado':'Para receber o aviso')+'</h3><p class="hint">'+
       (autoAlerts()?'Você também pode criar uma cópia no Calendário.':'Adicione o evento ao Calendário e confira o alerta no horário. Se o iPhone não abrir o arquivo .ics, use o Google Agenda.')+'</p>'+
-      '<div class="actions"><button class="primary" data-do="export" data-id="'+esc(r.id)+'">'+icon('download')+'Exportar para o Calendário</button></div>'+
+      '<div class="actions">'+calendarAction(r,'Exportar para o Calendário')+'</div>'+
       '<button class="inline" data-do="google-calendar" data-id="'+esc(r.id)+'">Abrir no Google Agenda '+icon('external')+'</button><small>Ao abrir, você envia o título e o horário ao Google. Confirme o alerta e salve lá.</small>'+
       (state.push.configured && !hasPush()?'<button class="inline" data-do="settings">Configurar notificações</button>':'')+'</div>':'')+
     '<div class="actions"><button class="inline warn" data-do="remove" data-id="'+esc(r.id)+'">Excluir</button><button class="secondary" data-do="agenda">Ver agenda</button></div>')
 }
 function exportEvent(r) {
-  const url = URL.createObjectURL(new Blob([makeICS(r)],{type:'text/calendar;charset=utf-8'}))
+  const url = URL.createObjectURL(new Blob([makeICS(r,location.href)],{type:'text/calendar;charset=utf-8'}))
   const link = document.createElement('a')
   link.href = url
   link.download = 'lembrete.ics'
