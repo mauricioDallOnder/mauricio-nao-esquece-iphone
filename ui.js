@@ -1,4 +1,9 @@
 const paths = {
+  send:'M21 3 3 10.5l8 2.8 2.5 7.7L21 3ZM11 13.3 21 3',
+  play:'M8 5.2v13.6c0 .9.8 1.3 1.5.8l10-6.7a1 1 0 0 0 0-1.8l-10-6.7c-.7-.5-1.5-.1-1.5.8z',
+  stop:'M6 6h12v12H6z',
+  more:'M5 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2m7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2m7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2',
+  edit:'M3 21l5-1 13-13-4-4L4 16ZM14 6l4 4',
   calendar:'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM8 3v4m8-4v4M3 10h18M8 14h.1m3.9 0h.1m3.9 0h.1M8 17.5h.1m3.9 0h.1',
   chat:'M20.8 11.6c0 4.9-4 8.6-9 8.6a10 10 0 0 1-4.1-.9L3 20.7l1.5-4.6a8.6 8.6 0 0 1-1.6-4.9c0-4.6 4-8.3 9-8.3s8.9 3.8 8.9 8.7ZM7.9 11.6h.1m3.9 0h.1m3.9 0h.1',
   bell:'M9.3 20a3 3 0 0 0 5.4 0M5.5 10a6.5 6.5 0 0 1 13 0c0 5 2.2 5 2.2 6.5 0 1-17.4 1-17.4 0C3.3 15 5.5 15 5.5 10ZM12 3.5V2',
@@ -27,7 +32,7 @@ export function modal(title,content) {
 let timer
 export function tell(message) {
   if (dialog.open) {
-    $('.error').textContent = message
+    dialog.querySelector('.error').textContent = message
     return
   }
   clearTimeout(timer)

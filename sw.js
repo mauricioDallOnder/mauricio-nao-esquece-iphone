@@ -1,7 +1,7 @@
 const scope = self.registration.scope
 const cachePrefix = 'lume:' + scope + ':'
-const cacheName = cachePrefix + 'v2'
-const resources = ['./','./index.html','./style.css','./app.js','./ui.js','./local.js','./sky.svg','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./manifest.webmanifest']
+const cacheName = cachePrefix + 'v3'
+const resources = ['./','./index.html','./style.css','./app.js','./ui.js','./local.js','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./manifest.webmanifest']
 const publicUrls = new Set(resources.map(path => new URL(path, scope).href))
 self.addEventListener('install', event => event.waitUntil(
   caches.open(cacheName).then(cache => cache.addAll(resources)).then(() => self.skipWaiting())
@@ -22,24 +22,39 @@ self.addEventListener('fetch', event => {
     } catch { return (await cache.match(request)) || Response.error() }
   })())
 })
+const reminderId = tag => typeof tag === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(tag) ? tag : null
+async function chatWindows() {
+  const windows = await self.clients.matchAll({type:'window', includeUncontrolled:true})
+  return windows.filter(w => {
+    const url = w.url.split(/[?#]/)[0]
+    return url === scope || url === scope + 'index.html'
+  })
+}
 self.addEventListener('push', event => {
-  let payload = {}
-  try { payload = event.data.json() } catch {}
-  event.waitUntil(self.registration.showNotification('Mauricio nao esquece', {
-    body:payload.body || 'Abra o app para ver o aviso.', tag:payload.tag || 'mauricio-nao-esquece',
-    icon:new URL('icon-192.png',scope).href, data:{id:payload.tag}
+  let payload
+  try { payload = event.data?.json() } catch {}
+  const id = reminderId(payload?.tag)
+  // Show every push immediately, even with an active chat on screen.
+  const notify = self.registration.showNotification('Mauricio nao esquece', {
+    body:payload?.body || 'Abra o app para ver o aviso.', tag:id || 'mauricio-nao-esquece',
+    icon:new URL('icon-192.png',scope).href, data:{id}
+  })
+  event.waitUntil(notify)
+  if (id) event.waitUntil(chatWindows().then(windows => {
+    for (const w of windows) w.postMessage({open:'received',id})
   }))
 })
 self.addEventListener('notificationclick', event => {
   event.notification.close()
   event.waitUntil((async () => {
-    const target = new URL('./#agenda',scope).href
-    const windows = await self.clients.matchAll({type:'window',includeUncontrolled:true})
-    const open = windows.find(w => w.url.startsWith(scope))
+    const id = reminderId(event.notification.data?.id)
+    const [open] = await chatWindows()
     if (open) {
-      open.postMessage({open:'agenda'})
-      return open.focus()
+      try {
+        if (id) open.postMessage({open:'reminder',id})
+        return await open.focus()
+      } catch { /* The app may have closed while handling the click. */ }
     }
-    await self.clients.openWindow(target)
+    await self.clients.openWindow(id ? scope + '#lembrete-' + id : scope)
   })())
 })

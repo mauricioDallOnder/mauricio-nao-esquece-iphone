@@ -1,16 +1,14 @@
 # Mauricio nao esquece para iPhone
 
-[Abrir Mauricio nao esquece](https://mauriciodallonder.github.io/mauricio-nao-esquece-iphone/)
+[Abra a versão local no Safari](https://mauriciodallonder.github.io/mauricio-nao-esquece-iphone/). Toque em **Compartilhar → Adicionar à Tela de Início**. Abra o app pelo ícone instalado antes de criar seus lembretes.
 
-Esta é a versão local. Abra o link no Safari, toque em **Compartilhar → Adicionar à Tela de Início** e inicie o app pelo novo ícone.
+## Experimente na conversa
 
-## Experimente
+1. Escreva “Me lembre de ligar sábado às 8h” ou toque em **+**. Confira a data e o horário e toque em **Salvar lembrete**.
+2. Para ser avisado com o app fechado, toque em **Opções de aviso → Exportar para o Calendário**. Importe o evento e confira o alerta. Se o iPhone não abrir o arquivo, toque em **Abrir no Google Agenda** e salve com uma notificação. Essa opção envia o título e o horário ao Google.
+3. Quando chegar a hora, o lembrete aparece na conversa, inclusive ao reabrir o app. Toque em **Ouvir** para escutar o texto em português. A leitura usa a voz do aparelho quando disponível e começa só ao tocar.
+4. Digite “Meus compromissos” ou abra **⋯ → Meus lembretes**. Toque no título de um lembrete para exportar ou excluir. Se houver uma cópia no calendário, exclua-a também.
 
-1. Digite “Me lembre de ligar sábado às 8h”.
-2. Confira o título, a data e o horário do aparelho e toque em **Salvar lembrete**.
-3. Para receber um aviso com o app fechado, toque em **Exportar para o Calendário**. Importe o evento e confira o alerta. Você também pode usar **Abrir no Google Agenda** e salvar o evento com uma notificação.
-4. Abra **Agenda** para consultar, exportar novamente ou excluir um lembrete. Uma cópia salva no calendário é independente.
+**Nova conversa** limpa as mensagens e mantém os lembretes. Eles ficam nos dados do site neste navegador. Usar outro navegador ou abrir o app por um novo ícone pode mostrar outra lista. Limpar os dados do site pode apagar a agenda.
 
-Os lembretes ficam nos dados do site no dispositivo. A lista pode mudar ao abrir em outro navegador ou a partir do ícone instalado. Limpar os dados do site pode apagar a agenda. Evite armazenar informações sensíveis em um navegador compartilhado. O botão do Google Agenda envia o título e o horário ao Google apenas quando acionado.
-
-Esta versão reconhece comandos simples em português. Para consultar o Gmail, conversar pela API da OpenAI ou receber avisos automáticos do app, use a versão com servidor. Não coloque credenciais no código nem na conversa.
+O modo local reconhece comandos simples em português. **Consultar Gmail** oferece um link para abrir o Gmail. Esta versão não lê a caixa de entrada, não usa a API da OpenAI e não envia notificações automáticas.

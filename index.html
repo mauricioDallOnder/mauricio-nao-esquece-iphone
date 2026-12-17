@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#faf9f7">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#101016">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Mauricio nao esquece">
   <meta name="referrer" content="no-referrer">
@@ -17,29 +18,17 @@
 <body>
   <div id="shell">
     <header>
-      <a href="#inicio" class="brand"><svg viewBox="0 0 44 44" fill="none" aria-hidden="true">
-        <path d="M22 2v12m0 16v12M2 22h12m16 0h12M7.86 7.86l8.48 8.48m11.32 11.32 8.48 8.48m-28.28 0 8.48-8.48m11.32-11.32 8.48-8.48" stroke="#6844bd" stroke-width="3.3" stroke-linecap="round"/>
-        <path d="M22 6v8m0 16v8M6 22h8m16 0h8M10.69 10.69l5.65 5.65m11.32 11.32 5.65 5.65m-22.62 0 5.65-5.65m11.32-11.32 5.65-5.65" transform="rotate(22.5 22 22)" stroke="#6844bd" stroke-width="2.6" stroke-linecap="round"/>
-        <circle cx="22" cy="22" r="4.7" fill="#ee945f"/>
-      </svg><span>Mauricio <span class="brand-rest">nao esquece</span></span></a>
-      <div class="tools" id="tools" hidden>
-        <button id="clear" class="round" data-icon="new" aria-label="Nova conversa" hidden></button>
-        <button id="mode" class="badge">Modo local</button>
-        <button id="settings" class="round" aria-label="Ajustes" data-icon="settings"></button>
-      </div>
+      <img class="avatar" src="./icon-192.png" alt="">
+      <div class="identity"><h1 class="brand">Mauricio nao esquece</h1><span id="mode">Assistente pessoal</span></div>
+      <div id="tools" hidden><button id="settings" class="round" data-icon="more" aria-label="Opções da conversa"></button></div>
     </header>
-    <main id="main"><p class="loading">Abrindo a agenda…</p></main>
+    <main id="main"><p class="loading">Abrindo a conversa…</p></main>
     <footer hidden id="footer">
       <form id="composer">
         <button type="button" class="plain" id="quick" aria-label="Novo lembrete" data-icon="plus"></button>
-        <textarea id="message" rows="1" placeholder="Peça um lembrete…" maxlength="2000" aria-label="Mensagem"></textarea>
-        <button class="send" data-icon="up" aria-label="Enviar"></button>
+        <textarea id="message" rows="1" placeholder="Mensagem" maxlength="2000" aria-label="Mensagem"></textarea>
+        <button class="send" data-icon="send" aria-label="Enviar"></button>
       </form>
-      <nav aria-label="Principal">
-        <a href="#inicio" data-icon="chat">Início</a>
-        <a href="#agenda" data-icon="calendar">Agenda</a>
-        <a href="#email" data-icon="mail">E-mail</a>
-      </nav>
     </footer>
   </div>
   <dialog id="dialog" aria-labelledby="modal-heading"></dialog>
