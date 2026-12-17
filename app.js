@@ -51,7 +51,7 @@ async function action(path, body={}) {
   if (state) { state = updated; version++ }
 }
 let device = {registered:false,showPreview:false}, speaking, focusId
-const appMeta = () => state.ai ? 'Assistente pessoal' : server ? 'Conversa privada · IA desligada' : 'Modo local'
+const appMeta = () => state.ai ? 'Assistente pessoal' : server ? 'Conversa privada · Lembretes' : 'Modo local'
 const autoAlerts = () => hasPush() && state.push.scheduled !== false
 const clock = value => format(value,{hour:'2-digit',minute:'2-digit'})
 const time = value => '<time>'+clock(value)+'</time>'
@@ -217,7 +217,7 @@ function edit(proposal={}) {
   const title = proposal.title || ''
   modal('Novo lembrete','<form id="create"><label for="title">Lembrar de</label><input maxlength="200" id="title" value="'+esc(title)+'" required placeholder="Ex. Ligar para o dentista">'+
     '<label for="due">Data e hora</label><input required type="datetime-local" id="due" value="'+inputTime(planned)+'"><small>'+esc(zone.replaceAll('_',' '))+'</small>'+
-    '<div class="card"><h3>'+(autoAlerts()?'Notificação do app':'Sem notificação automática')+'</h3><p class="hint">'+
+    '<div class="card"><h3>'+(autoAlerts()?'Notificação do app':'Aviso pelo Calendário')+'</h3><p class="hint">'+
     (autoAlerts()?'O servidor enviará o aviso no horário escolhido.':'Depois de salvar, adicione o evento ao Calendário e confira o alerta para ser avisado com o app fechado.')+'</p></div>'+
     '<div class="actions"><button class="secondary" type="button" data-do="close">Cancelar</button><button class="primary">Salvar lembrete</button></div></form>')
   if (!title || title === 'Lembrete') { $('#title').focus(); $('#title').select() }
@@ -226,10 +226,10 @@ function details(r) {
   const future = Date.parse(r.due)>Date.now()
   modal('Lembrete', '<h3>'+esc(r.title)+'</h3><p>'+when(r.due)+'</p>'+
     (future? '<div class="card"><h3>'+(autoAlerts()?'Aviso programado':'Para receber o aviso')+'</h3><p class="hint">'+
-      (autoAlerts()?'Você também pode criar uma cópia no Calendário.':'Adicione o evento ao Calendário e confira o alerta no horário. Se o iPhone não abrir o arquivo .ics, use o Google Agenda.')+'</p>'+
+      (autoAlerts()?'Você também pode criar uma cópia no Calendário.':'Confirme a inclusão do evento no Calendário e selecione o alerta na hora do evento. Confira se o Calendário pode enviar notificações.')+'</p>'+
       '<div class="actions">'+calendarAction(r,'Exportar para o Calendário')+'</div>'+
       '<button class="inline" data-do="google-calendar" data-id="'+esc(r.id)+'">Abrir no Google Agenda '+icon('external')+'</button><small>Ao abrir, você envia o título e o horário ao Google. Confirme o alerta e salve lá.</small>'+
-      (state.push.configured && !hasPush()?'<button class="inline" data-do="settings">Configurar notificações</button>':'')+'</div>':'')+
+      (state.push.configured && state.push.scheduled!==false && !hasPush()?'<button class="inline" data-do="settings">Configurar notificações</button>':'')+'</div>':'')+
     '<div class="actions"><button class="inline warn" data-do="remove" data-id="'+esc(r.id)+'">Excluir</button><button class="secondary" data-do="agenda">Ver agenda</button></div>')
 }
 function exportEvent(r) {
@@ -250,9 +250,11 @@ function settings() {
   const offline = '<div class="group"><h3>Modo local</h3><p class="hint">Os lembretes ficam neste navegador. Para ter um aviso com o app fechado, adicione o evento ao Calendário e confirme o alerta.</p></div>'
   if (!server) return modal('Conversa',commands+offline+voice+(appMode()?'':install))
   const preview='<label class="toggle"><input id="preview" type="checkbox" '+(device.showPreview?'checked':'')+'>Mostrar texto do lembrete</label><small>O texto pode aparecer na tela bloqueada.</small>'
-  const notifications = !state.push.configured ? '<p class="hint">O envio de avisos ainda não está configurado.</p>' :
+  const notifications = state.push.scheduled===false ?
+    '<p class="hint">Depois de salvar um lembrete, toque em Adicionar ao Calendário. Confirme o evento com alerta no horário. Para receber avisos com o app fechado, permita as notificações do Calendário nos Ajustes do iPhone.</p>' :
+    !state.push.configured ? '<p class="hint">O envio de avisos ainda não está configurado.</p>' :
     ios && !appMode() ? '<p class="hint">Abra o app pela Tela de Início do iPhone para permitir avisos.</p>' :
-    (state.push.scheduled===false?'<p class="hint">O agendador automático ainda não está ativo. Use o Calendário para avisos com o app fechado.</p>':'')+preview+
+    preview+
     (hasPush()?'<div class="actions"><button class="primary" data-do="save-preview">Salvar prévia</button><button class="secondary" data-do="test">Testar</button></div><button class="inline warn" data-do="unsubscribe">Desativar neste aparelho</button>':
     '<div class="actions"><button class="primary" data-do="subscribe">Ativar notificações</button></div>')
   modal('Conversa',commands+(appMode()?'':install)+
