@@ -92,6 +92,8 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
   // Voice preferences before v4 selected a different speaker for arbitrary
   // text. Start everyone with Maria, preserving both mute and existing files.
   const key='mauricio:explicit-speaker:v4'
+  const localKey=key+':local'
+  const softKey='mauricio:voice-soft:v1'
   const filesKey='mauricio:voice-files:v1'
   let media, active, last, url, priming, primed=false, queued, recovery
   const ios=/iPhone|iPad|iPod/.test(host.navigator?.userAgent) ||
@@ -108,9 +110,11 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     try { voiceCache=host.caches?.open('maria-neural-pt-v1').catch(()=>{voiceCache=null}) } catch {}
   }
   let inventory={}
-  let voiceId='', install={phase:'idle',progress:0,message:''}, hasFiles=false
+  let voiceId='', localOnly=false, soft=false, install={phase:'idle',progress:0,message:''}, hasFiles=false
   try {
     voiceId=host.localStorage.getItem(key) || ''
+    soft=!voiceId && host.localStorage.getItem(softKey)==='1'
+    localOnly=Boolean(voiceId && host.localStorage.getItem(localKey)===voiceId)
     hasFiles=host.localStorage.getItem(filesKey)==='1'
   } catch {}
 
@@ -178,10 +182,11 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     if(valid && missingBytes<totalBytes) rememberFiles(true)
   }
   function check(){
-    if(!voiceId && install.phase==='idle') prepare(false)
+    // Keep both Maria styles available after reopening with a system voice.
+    if((!voiceId || hasFiles) && install.phase==='idle') prepare(false)
   }
   function prepare(download){
-    if (voiceId || !canNeural || installing() || install.phase==='ready') return
+    if ((download && voiceId) || !canNeural || installing() || install.phase==='ready') return
     // Reuse the initial tap to unlock the eventual playback on iPhone.
     if(download && queued) unlock()
     retainCache()
@@ -236,7 +241,8 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
         if(!cleared) return fail()
         rememberFiles(false)
         inventory={}
-        status('missing',0,'A voz baixada foi removida. As falas prontas continuam disponíveis.')
+        status('missing',0,soft?'A voz foi removida. Baixe de novo para ouvir Maria · Suave ou escolha Maria · Conversa.':
+          'A voz baixada foi removida. As falas prontas continuam disponíveis.')
       }
     })
   }
@@ -304,7 +310,10 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     host.clearTimeout(job.timer)
     release()
     emit(job,'idle')
-    if (message) report(job,message)
+    if (message) {
+      if(job.preview) onError('Não consegui tocar a amostra da Maria. Toque para tentar de novo.')
+      else report(job,message)
+    }
   }
   function stop() {
     dismissRecovery()
@@ -382,18 +391,18 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     job.track=part.track
     play(job,part.clip)
   }
-  function playMedia(text,id,{test=false,generate=false}={}) {
-    const job=active={id,text,test,index:0}
+  function playMedia(text,id,{test=false,generate=false,preview=false,softSample=false}={}) {
+    const job=active={id,text,test,preview,index:0}
     emit(job,'starting')
     if (!available()) return finish(job,failed)
     if (!generate) {
       // Only a fixed phrase dictionary can supply a media path.
-      const path=Object.hasOwn(clips,text)?clips[text]:'./oi.mp3'
+      const path=softSample?'./suave.mp3':Object.hasOwn(clips,text)?clips[text]:'./oi.mp3'
       job.clipName=path.split('/').pop().split('.')[0]
       return play(job,new URL(path,import.meta.url).href)
     }
     job.cursor=0
-    if (last?.text===text) {
+    if (last?.text===text && last.soft===soft) {
       job.parts=last.parts
       return nextPart(job)
     }
@@ -430,12 +439,13 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       if(!more){
         job.pending=false
         // Cache only complete replies, in memory, for immediate replay.
-        last={text,parts:job.parts}
+        last={text,soft,parts:job.parts}
       }
       nextPart(job)
     }
     function generateAudio(){
       const request={text,offline:true,stream:true}
+      if(soft) request.soft=true
       if(job.relaxed) request.lowMemory=true
       neural.run(request,{
         fail,
@@ -453,8 +463,8 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     stop()
     if (typeof text!=='string' || !text.trim()) return
     session()
-    if(voiceId) return synth.speak(text,id,voiceId,{exact:true})
-    if((Object.hasOwn(clips,text) || text===greeting) && !(test && install.phase==='ready'))
+    if(voiceId) return synth.speak(text,id,voiceId,{exact:true,localOnly})
+    if(!soft && (Object.hasOwn(clips,text) || text===greeting) && !(test && install.phase==='ready'))
       return playMedia(text,id)
     if(!canNeural) return report({text,id,test},workerError('unsupported'))
     if(install.phase==='ready') return playMedia(text,id,{test,generate:true})
@@ -465,16 +475,38 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     check()
     onNeedVoice(!automatic)
   }
-  function setVoice(id) {
-    if(id===voiceId || (id && !synth.voices().some(voice=>voice.id===id))) return
+  // The comparison uses bundled Maria recordings and a local pt-BR voice.
+  // A tap on Play cannot change the saved speaker or start a model download.
+  const brazilian=v=>v.local && /^pt-br(?:-|$)/i.test(v.lang)
+  function preview(text,id,speakerId='',softSample=false){
+    if(!Object.hasOwn(clips,text)) return
+    stop()
+    session()
+    if(!speakerId) return playMedia(text,id,{preview:true,softSample})
+    if(!synth.voices().some(v=>v.id===speakerId && brazilian(v)))
+      return onError('A amostra desta voz não está disponível. Confira as vozes instaladas.')
+    return synth.speak(text,id,speakerId,{exact:true,localOnly:true})
+  }
+  function setVoice(id,{comparison=false,soft:chooseSoft=false}={}) {
+    if(chooseSoft && (id || install.phase!=='ready')) return
+    const selected=id && synth.voices().find(v=>v.id===id)
+    if((id===voiceId && chooseSoft===soft) || (id && (!selected || (comparison && !brazilian(selected))))) return
     clear()
     voiceId=id
-    try { host.localStorage.setItem(key,id) } catch {}
+    soft=chooseSoft
+    localOnly=Boolean(selected?.local)
+    try {
+      host.localStorage.setItem(softKey,soft?'1':'0')
+      host.localStorage.setItem(localKey,localOnly?id:'')
+      host.localStorage.setItem(key,id)
+    } catch {}
     if(!id && install.phase!=='ready') prepare(false)
     else onInstall(install)
   }
   return {
     speak,stop,clear,unlock,check,get mode(){return voiceId?'system':'neural'},
+    get soft(){return soft},
+    preview,get comparisonVoice(){return available() && synth.available() && synth.voices().find(brazilian)},
     voices:synth.voices,onVoicesChanged:synth.onVoicesChanged,setVoice,get voiceId(){return voiceId},
     canNeural,get install(){return install},download:()=>prepare(true),cancelInstall,
     get hasFiles(){return hasFiles},removeVoice,

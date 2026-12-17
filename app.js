@@ -105,6 +105,7 @@ function sound(r) {
 const stage=$('#stage'), portrait=$('#portrait'), voiceSwitch=$('#voice')
 const voiceKey='mauricio:auto-voice'
 const testId='voice-test'
+const isPreview=id=>id==='preview-maria' || id==='preview-soft' || id==='preview-native'
 let autoSpeak=true, animate, lastReply, sequence=0, generation=0
 try { autoSpeak=localStorage.getItem(voiceKey)!=='off' } catch {}
 const voice = createPlayback({
@@ -122,6 +123,7 @@ const voice = createPlayback({
     stage.dataset.phase=event.phase
     if (changed && state) updateVoices()
     syncPortrait()
+    if (changed && dialog.open && isPreview(event.id)) updatePreviewButtons()
     if (event.id===testId && dialog.open) {
       const button=$('[data-do="test-audio"]')
       if (button) {
@@ -440,9 +442,44 @@ function exportEvent(r) {
 }
 
 function voiceOptions(){
-  const maria='<option value="neural">Maria 7 Saias · Voz da apresentação</option>'
+  const maria='<option value="neural">Maria 7 Saias · Conversa</option>'+
+    (voice.install.phase==='ready' || voice.soft?'<option value="soft">Maria 7 Saias · Suave</option>':'')
   const natural=voice.voices().map(v=>'<option value="speaker:'+esc(v.id)+'">'+esc(v.name)+' · '+esc(v.lang)+(v.local?'':' · online')+'</option>').join('')
   return maria+(natural?'<optgroup label="Outras vozes do aparelho">'+natural+'</optgroup>':'')
+}
+function updatePreviewButtons(){
+  for(const button of dialog.querySelectorAll('#voice-compare .sample')){
+    const playing=speaking?.id===button.dataset.do
+    button.querySelector('.play').innerHTML=icon(playing?'stop':'play')
+    button.setAttribute('aria-label',(playing?'Parar ':'Ouvir ')+button.textContent)
+  }
+}
+function refreshComparison(busy){
+  const native=voice.comparisonVoice
+  const softReady=voice.install.phase==='ready'
+  const compare=$('#voice-compare')
+  compare.hidden=busy
+  const hint=$('#voice-tip')
+  hint.hidden=busy || softReady || voice.install.phase==='checking'
+  hint.textContent=!voice.canNeural?'Este navegador só reproduz as amostras.':
+    voice.voiceId?'Para liberar a Suave, escolha Conversa e baixe a voz da Maria.':
+    'Para usar a Suave nas respostas, instale a voz da Maria abaixo.'
+  if(compare.hidden){
+    compare.open=false
+    return
+  }
+  const row=(kind,name,id='')=>{
+    const current=id===voice.voiceId && (kind==='soft')===voice.soft
+    return '<div><button class="sample" data-do="preview-'+kind+'" data-speaker="'+esc(id)+'">'+
+      '<span class="play"></span><span>'+esc(name)+'</span></button>'+
+      (kind==='soft' && !softReady?'<span class="current">Amostra</span>':
+       current?'<span class="current">'+icon('check')+'Em uso</span>':
+        '<button class="choose" data-do="choose-voice" data-kind="'+kind+'" data-speaker="'+esc(id)+'" aria-label="Usar '+esc(name)+'">Usar</button>')+'</div>'
+  }
+  $('#voice-samples').innerHTML=row('maria','Maria · Conversa')+
+    row('soft','Maria · Suave')+
+    (native?row('native',native.name,native.id):'')
+  updatePreviewButtons()
 }
 function refreshVoiceOptions(){
   showRecovery()
@@ -454,8 +491,9 @@ function refreshVoiceOptions(){
   const neural=voice.mode==='neural'
   const downloading=phase==='downloading'
   if(!downloading || !field.length) field.innerHTML=voiceOptions()
-  field.value=neural?'neural':'speaker:'+voice.voiceId
+  field.value=neural?(voice.soft?'soft':'neural'):'speaker:'+voice.voiceId
   field.disabled=removing || downloading
+  refreshComparison(field.disabled)
   $('#voice-progress').hidden=!downloading
   $('#voice-progress').value=progress
   $('[data-do="download-voice"]').innerHTML=icon('download')+esc(voiceDownload().label)
@@ -463,7 +501,7 @@ function refreshVoiceOptions(){
   $('[data-do="cancel-voice"]').hidden=!downloading
   $('[data-do="remove-voice"]').hidden=!voice.hasFiles || removing || downloading || phase==='checking'
   $('#voice-try').hidden=!neural || phase!=='ready'
-  $('[data-do="test-audio"]').hidden=removing || downloading
+  $('[data-do="test-audio"]').hidden=removing || downloading || (voice.soft && phase!=='ready')
   $('#audio-hint').textContent=audioHint()
 }
 function audioHint(){
@@ -474,11 +512,12 @@ function audioHint(){
     if(!selected) return 'A voz escolhida está indisponível. Selecione a Maria ou outra voz.'
     return selected.local?'Esta voz vai ler todas as respostas.':'Esta voz pode enviar o texto ao serviço de voz do sistema.'
   }
-  if(!voice.canNeural) return 'Este navegador só consegue tocar as gravações da Maria.'
+  if(!voice.canNeural) return 'Este navegador só consegue tocar as gravações da Maria · Conversa.'
   if(phase==='checking') return 'Verificando se a voz já está no aparelho…'
   if(phase==='downloading') return progress>=1?'Preparando a voz…':'Baixando a voz · '+Math.floor(progress*100)+'%. Mantenha o app aberto.'
   if(message) return message
-  if(phase==='ready') return 'Voz baixada neste aparelho. A primeira frase pode levar alguns segundos.'
+  if(phase==='ready') return voice.soft?'A Maria gera todas as falas no aparelho. A primeira pode levar alguns segundos.':
+    'Voz baixada neste aparelho. A primeira frase pode levar alguns segundos.'
   const {size,partial,update}=voiceDownload()
   if(update) return 'A atualização da voz usa os arquivos já salvos. Faltam cerca de '+size+'.'
   if(partial) return 'Faltam cerca de '+size+'. Vou aproveitar os arquivos salvos no aparelho.'
@@ -489,11 +528,14 @@ dialog.addEventListener('change',event=>{
   if (event.target.id==='face-mode') return selectFace(event.target.value)
   if (event.target.id!=='audio-mode') return
   const value=event.target.value
-  voice.setVoice(value.startsWith('speaker:')?value.slice(8):'')
+  voice.setVoice(value.startsWith('speaker:')?value.slice(8):'',{soft:value==='soft'})
   refreshVoiceOptions()
 })
+dialog.addEventListener('toggle',event=>{
+  if(event.target.id==='voice-compare' && !event.target.open && isPreview(speaking?.id)) stopVoice()
+},true)
 dialog.addEventListener('close',()=>{
-  if (speaking?.id===testId) stopVoice()
+  if (speaking?.id===testId || isPreview(speaking?.id)) stopVoice()
   showRecovery()
 })
 function settings() {
@@ -501,6 +543,9 @@ function settings() {
   const install = '<div class="group"><h3>Usar no iPhone</h3><p class="hint">No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Abra o app pelo ícone instalado.</p></div>'
   const audioPrefs = '<div class="group"><h3>Voz de Maria</h3>'+
     '<select id="audio-mode" class="field" aria-label="Voz das respostas"></select>'+
+    '<details hidden id="voice-compare"><summary>Comparar vozes</summary>'+
+    '<p class="hint">“'+esc(phrases.dia.replace('Mauricio','Maurício'))+'”</p>'+
+    '<div id="voice-samples"></div><small hidden id="voice-tip"></small></details>'+
     '<p class="hint" id="audio-hint" role="status"></p>'+
     '<progress hidden id="voice-progress" max="1" value="0" aria-label="Download da voz"></progress>'+
     '<button hidden class="inline" data-do="download-voice"></button>'+
@@ -698,6 +743,15 @@ async function click(button) {
       hideVoiceOffer()
       voice.removeVoice()
       return settings()
+    case 'preview-maria':
+    case 'preview-soft':
+    case 'preview-native':
+      if(speaking?.id===act) return stopVoice()
+      $('#audio-hint').textContent=audioHint()
+      return voice.preview(phrases.dia,act,button.dataset.speaker,act==='preview-soft')
+    case 'choose-voice':
+      voice.setVoice(button.dataset.speaker,{comparison:true,soft:button.dataset.kind==='soft'})
+      return refreshVoiceOptions()
     case 'test-audio': {
       if (speaking?.id===testId) return stopVoice()
       $('#audio-hint').textContent=audioHint()

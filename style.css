@@ -223,3 +223,17 @@ select.field{appearance:none;padding-right:38px;background:#04111a url("data:ima
 #voice-recovery>div button:first-child{color:var(--accent)}
 @media(max-width:440px){#voice-recovery>div{gap:7px}#voice-recovery>div button{flex:1}}
 #voice-recovery+#audio-hint{display:none}
+
+#voice-compare summary{min-height:44px;line-height:44px;font-size:15px;font-weight:600;color:var(--accent);cursor:pointer}
+#voice-compare .hint{color:#c1d9e8}
+#voice-tip{font-size:13px;margin-top:8px}
+#voice-samples{margin:9px 0 12px;border:1px solid var(--line);border-radius:16px;background:#102433}
+#voice-samples>div{display:flex;align-items:center;gap:8px;padding:4px 8px 4px 10px}
+#voice-samples>div+div{border-top:1px solid var(--line)}
+#voice-samples .sample{display:flex;align-items:center;flex:1;gap:9px;text-align:left;font-size:15px;line-height:1.28}
+#voice-samples .play{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#204355;color:var(--accent)}
+#voice-samples svg{width:16px;height:16px}
+#voice-samples .play svg{fill:currentColor}
+#voice-samples .choose,#voice-samples .current{display:flex;align-items:center;justify-content:center;gap:4px;min-width:72px;font-size:13px;font-weight:600;color:var(--accent)}
+#voice-samples .choose{border:1px solid #6facc852;border-radius:14px}
+#voice-samples .current{color:#c1d9e8}

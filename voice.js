@@ -30,8 +30,13 @@ function portuguese(synth) {
     const lang = voice.lang?.replaceAll('_','-')
     if (!/^pt(?:-|$)/i.test(lang)) continue
     const local = voice.localService===true
-    const name = voice.name || 'Português'
+    let name = voice.name || 'Português'
     const id = voice.voiceURI || [lang,name,local?'local':'online'].join(':')
+    // Some Apple voices share the same display name across quality levels.
+    if (!/premium|enhanced|aprimorad|melhorad/i.test(name)) {
+      if (/\bpremium\b/i.test(id)) name+=' (Premium)'
+      else if (/\benhanced\b/i.test(id)) name+=' (Aprimorada)'
+    }
     entries.push({voice,id,name,lang,local,score:score(voice,lang)})
   }
   entries.sort((a,b)=>b.score-a.score)
@@ -117,9 +122,9 @@ export function createVoice({ onState = () => {}, onError = () => {}, host = win
       if (loaded && !options.length) { fail('language-unavailable'); return false }
       // Look up again at the moment of playback. A stale voice identifier,
       // an empty list or a remote voice must never leak a local-only request.
-      const selected = localOnly ? options.find(item=>item.local) :
-        options.find(item=>item.id===voiceId) || (!exact && options[0])
-      if (localOnly && !selected) {
+      const eligible = localOnly ? options.filter(item=>item.local) : options
+      const selected = eligible.find(item=>item.id===voiceId) || (!exact && eligible[0])
+      if (localOnly && !exact && !selected) {
         finish(job,false,'Não há voz local em português disponível neste aparelho.')
         return false
       }
