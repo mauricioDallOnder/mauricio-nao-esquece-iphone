@@ -4,9 +4,11 @@
 
 ## Experimente na conversa
 
+Envie “Oi” para ouvir o robô falar em português. Toque no rosto para parar ou repetir a resposta. Use o alto-falante no topo para silenciar as próximas respostas. A escolha fica salva neste navegador. Se o navegador bloquear a reprodução automática, toque no alto-falante da mensagem.
+
 1. Escreva “Me lembre de ligar sábado às 8h” ou toque em **+**. Confira a data e o horário e toque em **Salvar lembrete**.
 2. Na própria mensagem, toque em **Adicionar ao Calendário**. Importe o evento e confira o alerta no horário. Autorize as notificações do Calendário nos Ajustes do iPhone. Se preferir **Opções de aviso → Abrir no Google Agenda**, essa opção envia o título e o horário ao Google.
-3. Quando chegar a hora, o lembrete aparece na conversa, inclusive ao reabrir o app. Toque em **Ouvir** para escutar o texto em português. A leitura usa a voz do aparelho quando disponível e começa só ao tocar.
+3. Quando chegar a hora, o lembrete aparece na conversa, inclusive ao reabrir o app. Toque em **Ouvir** para escutar o texto em português. Os alertas do Calendário não falam sozinhos.
 4. Digite “Meus compromissos” ou abra **⋯ → Meus lembretes**. Toque no título de um lembrete para exportar ou excluir. Se houver uma cópia no calendário, exclua-a também.
 
 **Nova conversa** limpa as mensagens e mantém os lembretes. Eles ficam nos dados do site neste navegador. Usar outro navegador ou abrir o app por um novo ícone pode mostrar outra lista. Limpar os dados do site pode apagar a agenda.

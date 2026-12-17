@@ -20,8 +20,20 @@
     <header>
       <img class="avatar" src="./icon-192.png" alt="">
       <div class="identity"><h1 class="brand">Mauricio nao esquece</h1><span id="mode">Assistente pessoal</span></div>
-      <div id="tools" hidden><button id="settings" class="round" data-icon="more" aria-label="Opções da conversa"></button></div>
+      <div id="tools" hidden>
+        <button id="voice" class="round" aria-label="Voz automática" aria-pressed="true"></button>
+        <button id="settings" class="round" data-icon="more" aria-label="Opções da conversa"></button>
+      </div>
     </header>
+    <div id="stage" data-phase="idle" hidden>
+      <div class="constellation" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <button id="portrait" aria-label="Ouvir saudação">
+        <span class="orbit" aria-hidden="true"></span>
+        <span id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      </button>
+    </div>
     <main id="main"><p class="loading">Abrindo a conversa…</p></main>
     <footer hidden id="footer">
       <form id="composer">

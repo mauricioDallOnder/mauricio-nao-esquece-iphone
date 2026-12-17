@@ -1,3 +1,4 @@
+import { createVoice } from './voice.js'
 import { parseLocal, makeICS } from './local.js'
 import { $, icon, esc, format, when, inputTime, dialog, modal, tell } from './ui.js'
 
@@ -59,6 +60,9 @@ const getItem = id => state.items.find(i=>i.id===id)
 const today = Date.now()
 function lock() {
   version++
+  generation++
+  lastReply=null
+  stage.hidden=true
   stopVoice()
   state = null
   log = []; history = []; message.value = ''
@@ -93,38 +97,79 @@ function sound(r) {
   const playing = speaking?.id === r.id
   return '<button class="sound'+(playing?' playing':'')+'" data-do="listen" data-id="'+esc(r.id)+'" aria-label="'+(playing?'Parar áudio':'Ouvir lembrete')+'"><span class="play">'+icon(playing?'stop':'play')+'</span><span class="wave" aria-hidden="true">'+'<i></i>'.repeat(36)+'</span><small>'+(playing?'Parar':'Ouvir')+'</small></button>'
 }
+const stage=$('#stage'), portrait=$('#portrait'), voiceSwitch=$('#voice')
+const voiceKey='mauricio:auto-voice'
+const greeting='Oi, Mauricio! O que você quer lembrar?'
+let autoSpeak=true, animate, lastReply, sequence=0, generation=0
+try { autoSpeak=localStorage.getItem(voiceKey)!=='off' } catch {}
+const voice = createVoice({
+  onState(event) {
+    const changed = speaking?.id !== event.id || event.phase==='idle'
+    speaking=event.phase==='idle'?null:event
+    stage.dataset.phase=event.phase
+    if (changed && state) updateVoices()
+    syncPortrait()
+  },
+  onError: tell
+})
+function syncPortrait() {
+  animate?.({...speaking,phase:speaking?.phase||'idle',busy})
+  const label=speaking?'Parar a fala do assistente':lastReply?'Ouvir última resposta':'Ouvir saudação'
+  portrait.setAttribute('aria-label',label)
+  portrait.title=label
+}
+function volumeButton(){
+  voiceSwitch.setAttribute('aria-pressed',String(autoSpeak))
+  voiceSwitch.title=autoSpeak?'Silenciar respostas':'Ativar voz nas respostas'
+  voiceSwitch.innerHTML=icon(autoSpeak?'volume':'muted')
+}
+volumeButton()
+voiceSwitch.onclick=()=>{
+  autoSpeak=!autoSpeak
+  if (!autoSpeak) stopVoice()
+  try {localStorage.setItem(voiceKey,autoSpeak?'on':'off')} catch {}
+  volumeButton()
+  tell(autoSpeak?'Voz automática ativada.':'Respostas silenciadas.')
+}
+portrait.onclick=()=>{
+  if (speaking) return stopVoice()
+  const reply=lastReply||{text:greeting,key:'greeting'}
+  voice.speak(reply.text,reply.key)
+}
+import('./portrait.js').then(({attachPortrait})=>{
+  animate=attachPortrait(portrait)
+  syncPortrait()
+}).catch(()=>{portrait.classList.add('still')})
+function replay(entry) {
+  const active=speaking?.id===entry.key
+  return '<button class="replay" data-do="replay" data-key="'+entry.key+'" aria-label="'+
+    (active?'Parar resposta':'Ouvir resposta')+'">'+icon(active?'stop':'volume')+'</button>'
+}
 function updateVoices() {
   for (const button of document.querySelectorAll('.sound')) {
     const item = getItem(button.dataset.id)
     if (item) button.outerHTML=sound(item)
   }
+  for(const button of document.querySelectorAll('.replay')) button.outerHTML=replay({key:button.dataset.key})
 }
-function stopVoice() {
-  if (!speaking) return
-  speaking = null
-  window.speechSynthesis?.cancel()
-  if (state) updateVoices()
-}
+function stopVoice() { voice.stop() }
 function say(r) {
-  const already = speaking?.id === r.id
-  stopVoice()
-  if (already) return
-  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) throw Error('A leitura de voz não está disponível neste navegador.')
-  const phrase = new SpeechSynthesisUtterance('Mauricio, seu lembrete. '+r.title)
-  phrase.lang='pt-BR'
-  const voices=speechSynthesis.getVoices()
-  const voice = voices.find(v=>v.localService && /^pt[-_]BR/i.test(v.lang)) || voices.find(v=>/^pt[-_]BR/i.test(v.lang))
-  if (voice) phrase.voice=voice
-  phrase.rate=.98
-  speaking={id:r.id,phrase}
-  phrase.onend = phrase.onerror = e=>{
-    if (speaking?.phrase !== phrase) return
-    speaking=null
-    if (e.type==='error') tell('Não consegui reproduzir a voz. Confira o áudio do aparelho.')
-    if (state) updateVoices()
-  }
-  speechSynthesis.speak(phrase)
-  updateVoices()
+  if (speaking?.id===r.id) return stopVoice()
+  voice.speak('Mauricio, seu lembrete. '+r.title,r.id)
+}
+function speakReply(entry) {
+  lastReply=entry
+  if (autoSpeak && !document.hidden && state) voice.speak(entry.text,entry.key)
+}
+function smallTalk(text){
+  const key=text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[?!.,]+/g,'').trim()
+  if (/^(oi|ola|bom dia|boa tarde|boa noite|e ai)( mauricio)?$/.test(key)) return greeting
+  if (/^(oi |ola )?(tudo bem|como (vai|voce esta|voce ta))$/.test(key)) return 'Tudo bem por aqui, Mauricio! Como posso te ajudar hoje?'
+  if (/^(quem e voce|qual (e )?(o )?seu nome|o que voce (faz|sabe fazer))$/.test(key)) return 'Sou o seu assistente de lembretes. Posso te ajudar a organizar os compromissos e ler os avisos em voz alta.'
+  if (/^(fale comigo|fala comigo|voce (me escuta|fala)|teste( de voz)?)$/.test(key)) return 'Oi, Mauricio! Estou aqui. Escreva uma mensagem e eu respondo em voz alta.'
+  if (/^(obrigado|obrigada|valeu|muito obrigado)$/.test(key)) return 'De nada, Mauricio!'
+  if (/^(que horas sao|que hora e|horas)$/.test(key)) return 'Agora são '+clock(new Date())+'.'
+  if (/^(que dia e hoje|qual (e )?a data de hoje)$/.test(key)) return 'Hoje é '+format(new Date(),{weekday:'long',day:'numeric',month:'long'})+'.'
 }
 function calendarAction(r,label) {
   const id=esc(r.id)
@@ -167,14 +212,14 @@ function thread() {
   entries.sort((a,b)=>a.at-b.at)
   let html='',lastDay=''
   if (!entries.length) {
-    html=divideDay(now)+'<article class="bubble welcome"><p>Oi, Mauricio! 👋</p><p>O que você quer lembrar?</p><button class="example" data-do="example">Me lembre de beber água em 30 minutos</button>'+time(today)+'</article>'
+    html='<article class="welcome"><h2>Oi, Mauricio!</h2><p>O que você quer lembrar?</p><button class="example" data-do="example">'+icon('clock')+'<span>Me lembre de beber água em 30 minutos</span>'+icon('right')+'</button></article>'
   }
   for(const entry of entries) {
     const day = new Date(entry.at).toDateString()
     if (lastDay!==day) {html+=divideDay(entry.at);lastDay=day}
     if (entry.id) html+=reminder(getItem(entry.id),entry.due,entry.at)
     else if (entry.mail) html+=emails(entry.mail)
-    else html+='<article class="bubble'+(entry.mine?' mine':'')+'"><p>'+esc(entry.text)+'</p>'+time(entry.at)+'</article>'
+    else html+='<article class="bubble'+(entry.mine?' mine':'')+'"><p>'+esc(entry.text)+'</p>'+(entry.mine?time(entry.at):'<div class="reply-foot">'+replay(entry)+time(entry.at)+'</div>')+'</article>'
   }
   if (busy) html+='<p class="hint">Digitando…</p>'
   return '<div class="thread" role="log" aria-live="polite">'+html+'</div>'
@@ -184,10 +229,12 @@ function dueIds() { return state.items.filter(r=>Date.parse(r.due)<=Date.now()).
 function render(scroll=true) {
   if (!state) return
   const top = main.scrollTop
-  $('#footer').hidden = $('#tools').hidden = false
+  stage.hidden=$('#footer').hidden = $('#tools').hidden = false
   $('#mode').textContent = appMeta()
   $('.send').disabled = busy
   main.innerHTML = thread()
+  $('#shell').classList.toggle('intro',Boolean($('.welcome')))
+  syncPortrait()
   shownDue=dueIds()
   const focused = focusId && [...main.querySelectorAll('[data-reminder]')].find(el=>el.dataset.reminder===focusId)
   if (focused) focused.scrollIntoView({block:'center'})
@@ -246,7 +293,7 @@ function exportEvent(r) {
 function settings() {
   const commands = '<button class="row" data-do="agenda">'+icon('calendar')+'Meus lembretes</button><button class="row" data-do="email">'+icon('mail')+'Consultar Gmail</button><button class="row" data-do="reset">'+icon('new')+'Nova conversa</button>'
   const install = '<div class="group"><h3>Usar no iPhone</h3><p class="hint">No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Abra o app pelo ícone instalado.</p></div>'
-  const voice = '<div class="group"><h3>Áudio</h3><p class="hint">Toque em Ouvir na conversa para escutar o lembrete em português. O aviso na tela bloqueada não reproduz a fala automaticamente.</p></div>'
+  const voice = '<div class="group"><h3>Áudio</h3><p class="hint">O alto-falante no topo liga ou silencia as respostas em português. Toque no rosto para ouvir de novo ou parar. O texto dos e-mails fica em silêncio.</p></div>'
   const offline = '<div class="group"><h3>Modo local</h3><p class="hint">Os lembretes ficam neste navegador. Para ter um aviso com o app fechado, adicione o evento ao Calendário e confirme o alerta.</p></div>'
   if (!server) return modal('Conversa',commands+offline+voice+(appMode()?'':install))
   const preview='<label class="toggle"><input id="preview" type="checkbox" '+(device.showPreview?'checked':'')+'>Mostrar texto do lembrete</label><small>O texto pode aparecer na tela bloqueada.</small>'
@@ -292,17 +339,25 @@ async function disablePush() {
   device={registered:false,showPreview:false}
 }
 function reset() {
+  generation++
+  lastReply=null
   history = []
   log = []
   message.value = ''
   sizeInput()
   render()
 }
-function answer(text) { log.push({text,at:Date.now()}) }
+function answer(text) {
+  const reply={text,key:'reply-'+(++sequence),at:Date.now()}
+  log.push(reply)
+  speakReply(reply)
+}
 async function send() {
   const text = message.value.trim()
   if (!text || busy) return
   if (!state) return
+  const context=generation
+  stopVoice()
   message.value = ''
   sizeInput()
   message.blur()
@@ -311,12 +366,15 @@ async function send() {
   render()
   try {
     let intent = parseLocal(text)
-    if (!intent && /^(?:oi|olá|ola|bom dia|boa tarde|boa noite)[!.? ]*$/i.test(text) && !state.ai) intent={type:'reply',text:'Oi, Mauricio! O que você quer lembrar?'}
+    const casual = !intent && !state.ai && smallTalk(text)
+    if (casual) intent={type:'reply',text:casual}
     if (!intent && /^(?:ver |mostrar |consultar |buscar |ler |abrir )?(?:meus |os )?(?:e-?mails?|gmail)(?: não lidos)?[?!.]*$/i.test(text)) {
       intent = {type:'email',query:/não lidos/i.test(text)?'is:unread':'in:inbox'}
     }
     if ((!intent || intent.type==='reply') && state.ai) {
+      if (autoSpeak) voice.unlock()
       intent = await api('plan',{message:text,history:history.slice(-8),timeZone:zone})
+      if (context!==generation || !state) return
       history.push({role:'user',content:text})
       if (intent.type==='reply') history.push({role:'assistant',content:intent.text})
       history = history.slice(-8)
@@ -327,12 +385,15 @@ async function send() {
     else if (intent.type === 'list') {
       showSchedule()
     } else if (intent.type === 'reminder') {
-      answer('Confira o título e o horário antes de salvar.')
+      const day=format(intent.due,{weekday:'long',day:'numeric',month:'long'})
+      const hour=clock(intent.due)
+      answer('Posso te lembrar de '+intent.title+'? Confira o horário de '+day+', às '+hour+', e confirme para salvar.')
       edit(intent)
     } else if (intent.type === 'email') {
+      answer(state.gmail.connected?'Confirme a busca para eu consultar o Gmail.':'Primeiro, conecte o Gmail para consultar suas mensagens.')
       showEmail(intent.query)
     }
-  } catch (err) { if (state) answer(err.message) }
+  } catch (err) { if (state && context===generation) answer(err.message) }
   finally { busy = false; render() }
 }
 async function submit(form) {
@@ -353,10 +414,13 @@ async function submit(form) {
       const delta = next.getTimezoneOffset() - date.getTimezoneOffset()
       if (delta > 0 && inputTime(new Date(date.getTime()+delta*60000)) === raw) throw Error('O relógio marca esta hora duas vezes. Escolha outro horário.')
       const r = {id:crypto.randomUUID(),title,due:date.toISOString()}
+      stopVoice()
+      if (server && autoSpeak) voice.unlock()
       if (server) await action('reminders',r)
       else saveLocal([...readLocal().items,r])
       dialog.close()
       log.push({id:r.id,at:Date.now()})
+      speakReply({text:autoAlerts()?'Pronto, lembrete salvo.':'Pronto, lembrete salvo. Para receber o aviso, adicione ao Calendário.',key:'saved-'+r.id})
       return render()
     }
     case 'client-google': {
@@ -395,6 +459,14 @@ async function click(button) {
     case 'new': return edit()
     case 'agenda': return showSchedule()
     case 'listen': if (r) say(r);return
+    case 'replay': {
+      const row=log.find(l=>l.key===button.dataset.key)
+      if (row && !row.mine) {
+        if (speaking?.id===row.key) stopVoice()
+        else voice.speak(row.text,row.key)
+      }
+      return
+    }
     case 'example': message.value='Me lembre de beber água em 30 minutos';sizeInput();message.focus();return
     case 'email': return showEmail()
     case 'save-preview': await setDevice();dialog.close();return tell('Prévia atualizada.')
@@ -482,6 +554,18 @@ document.addEventListener('click', e=>{
 $('#quick').onclick = ()=>edit()
 $('#settings').onclick = settings
 message.addEventListener('input',sizeInput)
+// On iOS the keyboard can shrink the visible viewport without resizing 100dvh.
+function fitKeyboard() {
+  const vv=window.visualViewport
+  const compact=vv && vv.scale===1 && document.activeElement===message && vv.height<window.innerHeight-80
+  const shell=$('#shell')
+  shell.classList.toggle('keyboard',Boolean(compact))
+  shell.style.height=compact?Math.round(vv.height)+'px':''
+  if(compact) main.scrollTop=main.scrollHeight
+}
+window.visualViewport?.addEventListener('resize',fitKeyboard)
+message.addEventListener('focus',fitKeyboard)
+message.addEventListener('blur',fitKeyboard)
 message.addEventListener('keydown', e=>{
   if (e.key==='Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#composer').requestSubmit() }
 })
@@ -490,9 +574,11 @@ function readLink() {
   if (id) focusId=id
   if (location.hash || location.search) window.history.replaceState(null,'',location.pathname)
 }
+window.addEventListener('pagehide',stopVoice)
 window.addEventListener('hashchange',()=>{readLink();if(state)refresh(true).catch(err=>tell(err.message))})
 window.addEventListener('storage',e=>{ if (!server && e.key===localKey) refresh() })
 document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) stopVoice()
   if (!document.hidden && state) { render(false); refresh().catch(err=>tell(err.message)) }
 })
 if ('serviceWorker' in navigator && window.isSecureContext) {

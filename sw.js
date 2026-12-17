@@ -1,7 +1,7 @@
 const scope = self.registration.scope
 const cachePrefix = 'lume:' + scope + ':'
-const cacheName = cachePrefix + 'v4'
-const resources = ['./','./index.html','./style.css','./app.js','./ui.js','./local.js','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./manifest.webmanifest']
+const cacheName = cachePrefix + 'v5'
+const resources = ['./','./index.html','./style.css','./app.js','./ui.js','./local.js','./voice.js','./portrait.js','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./manifest.webmanifest']
 const publicUrls = new Set(resources.map(path => new URL(path, scope).href))
 self.addEventListener('install', event => event.waitUntil(
   caches.open(cacheName).then(cache => cache.addAll(resources)).then(() => self.skipWaiting())
