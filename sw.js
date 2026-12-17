@@ -1,6 +1,6 @@
 const scope = self.registration.scope
 const cachePrefix = 'lume:' + scope + ':'
-const cacheName = cachePrefix + 'v9'
+const cacheName = cachePrefix + 'v10'
 const resources = ['./','./index.html','./style.css','./app.js','./ui.js','./local.js','./voice.js','./audio.js','./neural-worker.js','./maria.glb','./maria.webp','./phrases.js','./oi.mp3','./tudo.mp3','./obrigado.mp3','./lista.mp3','./vazia.mp3','./salvo.mp3','./calendario.mp3','./excluido.mp3','./gmail.mp3','./buscar.mp3','./ajuda.mp3','./noite.mp3','./dia.mp3','./tarde.mp3','./lembrete.mp3','./falta1.mp3','./falta2.mp3','./falta3.mp3','./falta4.mp3','./falta5.mp3','./falta6.mp3','./maria.mp3','./testemaria.mp3','./portrait.js','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./manifest.webmanifest']
 const publicUrls = new Set(resources.map(path => new URL(path, scope).href))
 self.addEventListener('install', event => event.waitUntil(
