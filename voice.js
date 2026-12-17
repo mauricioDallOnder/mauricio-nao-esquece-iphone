@@ -18,7 +18,7 @@ function score(voice,lang) {
   const effect = /\b(novelty|espeak|eloquence|grandma|grandpa|shelley|flo|reed|eddy|rocko|sandy)\b/.test(label)
   const quality = /\b(premium|neural|natural)\b/.test(label) ? 8 :
     /\b(enhanced|aprimorada|aprimorado|melhorada|siri)\b/.test(label) ? 5 : 0
-  return (voice.localService===false ? 0 : 128) + (/^pt-br(?:-|$)/i.test(lang) ? 32 : 0) +
+  return (voice.localService===true ? 128 : 0) + (/^pt-br(?:-|$)/i.test(lang) ? 32 : 0) +
     (feminine ? 16 : 0) + quality + (voice.default ? 1 : 0) - (effect ? 64 : 0)
 }
 
@@ -29,7 +29,7 @@ function portuguese(synth) {
   for (const voice of all) {
     const lang = voice.lang?.replaceAll('_','-')
     if (!/^pt(?:-|$)/i.test(lang)) continue
-    const local = voice.localService!==false
+    const local = voice.localService===true
     const name = voice.name || 'Português'
     const id = voice.voiceURI || [lang,name,local?'local':'online'].join(':')
     entries.push({voice,id,name,lang,local,score:score(voice,lang)})
@@ -105,7 +105,7 @@ export function createVoice({ onState = () => {}, onError = () => {}, host = win
     } catch { warming = null; primed = false; return false }
   }
 
-  function speak(text,id,voiceId='') {
+  function speak(text,id,voiceId='',{localByDefault=false}={}) {
     stop()
     if (typeof text !== 'string' || !text.trim()) return false
     const job = active = {id,text,index:0}
@@ -115,7 +115,12 @@ export function createVoice({ onState = () => {}, onError = () => {}, host = win
       const {options,loaded} = portuguese(synth)
       // An empty list can mean the browser has yet to initialize on a tap.
       if (loaded && !options.length) { fail('language-unavailable'); return false }
-      const selected = options.find(item=>item.id===voiceId) || options[0]
+      const selected = options.find(item=>item.id===voiceId) ||
+        (localByDefault ? options.find(item=>item.local) : options[0])
+      if (localByDefault && !selected) {
+        finish(job,false,'Não encontrei uma voz local em português. Abra ⋯ → Voz de Maria e escolha outra voz.')
+        return false
+      }
       // Preserve character positions for lip sync, even with the spoken accent.
       const phrase = job.phrase = new Utterance(text.replace(/\bmauricio\b/gi,'Maurício'))
       if (selected) phrase.voice = selected.voice

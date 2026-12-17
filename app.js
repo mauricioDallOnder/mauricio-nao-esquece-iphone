@@ -109,7 +109,12 @@ let autoSpeak=true, animate, lastReply, sequence=0, generation=0
 try { autoSpeak=localStorage.getItem(voiceKey)!=='off' } catch {}
 const voice = createPlayback({
   clips,
+  onInstall:refreshVoiceOptions,
   onState(event) {
+    if(showVoiceTip && state && !dialog.open && event.phase==='speaking') {
+      showVoiceTip=false
+      tell('Para ouvir novos textos com a voz da Maria, baixe Maria neural em ⋯ → Voz de Maria.')
+    }
     const changed = speaking?.id !== event.id || event.phase==='idle'
     speaking=event.phase==='idle'?null:event
     stage.dataset.phase=event.phase
@@ -117,7 +122,13 @@ const voice = createPlayback({
     syncPortrait()
     if (event.id===testId && dialog.open) {
       const button=$('[data-do="test-audio"]')
-      if (button) button.innerHTML=event.phase==='idle'?icon('play')+'Testar áudio':icon('stop')+'Parar teste'
+      if (button) {
+        button.innerHTML=event.phase==='idle'?icon('play')+'Testar áudio':icon('stop')+'Parar teste'
+        if(voice.mode==='neural') {
+          const progress=event.progress?(' · '+Math.floor(event.progress*100)+'%'):'…'
+          $('#audio-hint').textContent=event.phase==='starting'?'Gerando áudio'+progress:audioHint()
+        }
+      }
     }
   },
   onError(message) {
@@ -126,6 +137,7 @@ const voice = createPlayback({
     else tell(message)
   }
 })
+let showVoiceTip=voice.migrated && voice.canNeural
 function syncPortrait() {
   animate?.({...speaking,phase:speaking?.phase||'idle',busy})
   const label=speaking?'Parar a fala do assistente':lastReply?'Ouvir última resposta':'Ouvir a apresentação de Maria 7 Saias'
@@ -163,6 +175,7 @@ async function showPortrait(){
     const image=new Image()
     image.src='./maria.webp'
     const [module]=await Promise.all([import('./portrait.js'),image.decode()])
+    if(!personal) await module.loadMaria()
     if(load!==portraitLoad || !state) return
     animate=module.attachMaria(portrait,image)
     portrait.classList.remove('still')
@@ -339,43 +352,73 @@ function exportEvent(r) {
 }
 
 function voiceOptions(){
-  const current=voice.voices()
   const auto='<option value="system">Maria 7 Saias · Automática</option>'
-  const natural=current.map(v=>'<option value="speaker:'+esc(v.id)+'">'+esc(v.name)+' · '+esc(v.lang)+(v.local?'':' · online')+'</option>').join('')
-  const media='<option value="media">Maria + leitor básico</option>'
-  return (voice.hasSystem?auto+natural:'')+media
+  const neural=voice.canNeural?'<option value="neural">Maria neural · No aparelho</option>':''
+  const natural=voice.voices().map(v=>'<option value="speaker:'+esc(v.id)+'">'+esc(v.name)+' · '+esc(v.lang)+(v.local?'':' · online')+'</option>').join('')
+  return auto+neural+natural
 }
 function refreshVoiceOptions(){
   const field=$('#audio-mode')
-  if (!field) return
-  field.innerHTML=voiceOptions()
-  const selected=voice.mode==='media'?'media':voice.voiceId?'speaker:'+voice.voiceId:'system'
-  field.value=selected
+  if (!field || !dialog.open) return
+  const {phase,progress}=voice.install
+  const removing=phase==='removing'
+  const neural=voice.mode==='neural' || (!removing && phase!=='idle')
+  const downloading=phase==='downloading'
+  const pending=phase!=='ready' && phase!=='idle'
+  // Avoid rebuilding the iPhone picker on every network progress update.
+  if(!downloading || !field.length) field.innerHTML=voiceOptions()
+  field.value=neural?'neural':voice.voiceId?'speaker:'+voice.voiceId:'system'
+  field.disabled=removing
   if(field.selectedIndex<0) field.value='system'
+  $('#voice-progress').hidden=!downloading
+  $('#voice-progress').value=progress
+  $('[data-do="download-voice"]').hidden=phase!=='missing' && phase!=='failed'
+  $('[data-do="cancel-voice"]').hidden=!downloading && phase!=='checking'
+  $('[data-do="remove-voice"]').hidden=!voice.hasFiles || removing || downloading || phase==='checking'
+  $('#voice-try').hidden=!neural || pending
+  $('[data-do="test-audio"]').hidden=pending
   $('#audio-hint').textContent=audioHint()
 }
 function audioHint(){
-  if(voice.mode==='media') return 'Maria fala as respostas prontas. O leitor básico lê os outros textos com voz robótica.'
-  if(voice.voiceId && voice.voices().some(v=>v.id===voice.voiceId)) return 'Esta voz vai ler todas as respostas.'
-  return 'Maria fala as respostas prontas. Para textos personalizados, uso uma voz em português do aparelho.'
+  const {phase,progress,message}=voice.install
+  if(phase==='idle' && message) return message
+  if(phase==='removing') return 'Removendo os arquivos de voz…'
+  if(phase==='checking') return 'Verificando se a voz já está no aparelho…'
+  if(phase==='downloading') return progress>=1?'Preparando a voz…':'Baixando a voz · '+Math.floor(progress*100)+'%. Mantenha esta tela aberta.'
+  if(phase==='failed') return message+' O download completo tem cerca de 111 MB.'
+  if(phase==='missing') return 'Baixe cerca de 111 MB, de preferência pelo Wi-Fi. A voz gera o áudio no aparelho, sem enviar suas mensagens.'
+  if(voice.mode==='neural') return 'Maria também lê os textos novos no aparelho. A primeira frase pode levar alguns segundos.'
+  const selected=voice.voices().find(v=>v.id===voice.voiceId)
+  if(selected) return selected.local?'Esta voz vai ler todas as respostas.':'Esta voz pode enviar o texto ao serviço de voz do sistema.'
+  return voice.canNeural?'Para ouvir textos novos com a voz da Maria, selecione Maria neural.':'Para os textos novos, uso uma voz local em português.'
 }
 voice.onVoicesChanged(refreshVoiceOptions)
 dialog.addEventListener('change',event=>{
   if (event.target.id==='face-mode') return selectFace(event.target.value)
   if (event.target.id!=='audio-mode') return
   const value=event.target.value
-  voice.setMode(value==='media'?'media':'system')
-  voice.setVoice(value.startsWith('speaker:')?value.slice(8):'')
-  $('#audio-hint').textContent=audioHint()
+  if(value.startsWith('speaker:')) voice.setVoice(value.slice(8))
+  else voice.setMode(value)
+  refreshVoiceOptions()
 })
-dialog.addEventListener('close',()=>{ if (speaking?.id===testId) stopVoice() })
+dialog.addEventListener('close',()=>{
+  if (speaking?.id===testId) stopVoice()
+  if (voice.install.phase!=='ready') voice.cancelInstall()
+})
 function settings() {
+  showVoiceTip=false
   const commands = '<button class="row" data-do="agenda">'+icon('calendar')+'Meus lembretes</button><button class="row" data-do="email">'+icon('mail')+'Consultar Gmail</button><button class="row" data-do="reset">'+icon('new')+'Nova conversa</button>'
   const install = '<div class="group"><h3>Usar no iPhone</h3><p class="hint">No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Abra o app pelo ícone instalado.</p></div>'
   const audioPrefs = '<div class="group"><h3>Voz de Maria</h3>'+
     '<select id="audio-mode" class="field" aria-label="Voz das respostas"></select>'+
+    '<p class="hint" id="audio-hint" role="status"></p>'+
+    '<progress hidden id="voice-progress" max="1" value="0" aria-label="Download da voz"></progress>'+
+    '<button hidden class="inline" data-do="download-voice">'+icon('download')+'Baixar voz neural</button>'+
+    '<button hidden class="inline" data-do="cancel-voice">'+icon('close')+'Cancelar</button>'+
+    '<div hidden id="voice-try"><label for="voice-sample">Frase de teste</label>'+
+    '<input id="voice-sample" type="text" maxlength="160" autocomplete="off" value="Oi, Maurício! Como foi o seu dia?"></div>'+
     '<button class="inline" data-do="test-audio">'+icon('play')+'Testar áudio</button>'+
-    '<p class="hint" id="audio-hint" role="status"></p></div>'+
+    '<button hidden class="inline warn" data-do="remove-voice">Remover voz baixada</button></div>'+
     (server?'<div class="group"><h3>Aparência</h3><select class="field" id="face-mode" aria-label="Aparência da assistente"><option value="maria">Maria 7 Saias</option><option value="personal" '+(personalFace?'selected':'')+'>Meu retrato</option></select></div>':'')
   const offline = '<div class="group"><h3>Modo local</h3><p class="hint">Os lembretes ficam neste navegador. Para ter um aviso com o app fechado, adicione o evento ao Calendário e confirme o alerta.</p></div>'
   if (!server) { modal('Conversa',commands+audioPrefs+offline+(appMode()?'':install)); return refreshVoiceOptions() }
@@ -540,10 +583,21 @@ async function click(button) {
   const r = state?.items.find(i=>i.id===button.dataset.id)
   switch (act) {
     case 'settings': return settings()
-    case 'test-audio':
+    case 'download-voice': return voice.download()
+    case 'cancel-voice': return voice.cancelInstall()
+    case 'remove-voice':
+      stopVoice()
+      return modal('Remover a voz neural?', '<p>Vou apagar só os arquivos da voz neural deste aparelho. Seus lembretes e as falas prontas da Maria continuam disponíveis.</p>'+
+        '<div class="actions"><button class="secondary" data-do="settings">Voltar</button><button class="inline warn" data-do="confirm-remove-voice">Remover</button></div>')
+    case 'confirm-remove-voice':
+      voice.removeVoice()
+      return settings()
+    case 'test-audio': {
       if (speaking?.id===testId) return stopVoice()
       $('#audio-hint').textContent=audioHint()
-      return voice.speak(phrases.testemaria,testId,{test:true})
+      const sample=voice.mode==='neural'?$('#voice-sample').value.trim():''
+      return voice.speak(sample||phrases.testemaria,testId,{test:true})
+    }
     case 'close': return dialog.close()
     case 'new': return edit()
     case 'agenda': return showSchedule()
