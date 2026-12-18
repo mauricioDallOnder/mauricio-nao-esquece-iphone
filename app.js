@@ -1,6 +1,6 @@
 import { agendaRow, openAgenda } from './agenda-ui.js'
 import { createPlayback, greeting, reminderVoice, reminderText } from './audio.js'
-import { clips, phrases, mariaReply, mariaFirm, tataClips, tataIntro, velhoClips, velhoGreeting, velhoIntro, velhoMorning, velhoReply } from './phrases.js'
+import { clips, phrases, mariaReply, mariaFirm, requestedLaugh, tataClips, tataIntro, velhoClips, velhoGreeting, velhoIntro, velhoMorning, velhoReply } from './phrases.js'
 import { parseLocal, makeICS, explicitReminder } from './local.js'
 import { $, icon, esc, format, when, inputTime, dialog, modal, tell } from './ui.js'
 
@@ -10,6 +10,17 @@ const server = document.documentElement.dataset.mode !== 'local'
 const appPath = new URL('.',location.href).pathname
 const storagePath = appPath === '/mauricio-nao-esquece-iphone/' ? '/lume-iphone/' : appPath
 const localKey = 'lume:v1:' + storagePath
+// Only track IDs and whether the notice had arrived when the chat was
+// cleared. No message text, appointment details or calendar changes.
+const hiddenKey = 'mauricio:cleared:' + storagePath
+let cleared = new Map()
+try { cleared = new Map(JSON.parse(localStorage.getItem(hiddenKey))) } catch {}
+function saveCleared() {
+  try {
+    if (cleared.size) localStorage.setItem(hiddenKey, JSON.stringify([...cleared]))
+    else localStorage.removeItem(hiddenKey)
+  } catch { /* The current conversation still works without storage. */ }
+}
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const main = $('#main')
 const message = $('#message')
@@ -81,6 +92,8 @@ const today = Date.now()
 function lock() {
   version++
   generation++
+  busy=false
+  focusId=null
   lastReply=null
   stage.hidden=true
   voice.clear()
@@ -388,6 +401,8 @@ function smallTalk(text,who){
   const words=key.replace(/ (?:maria(?: (?:7|sete) saias)?|(?:seu )?tata(?: caveira)?|preto[ -]velho|vovo)$/,'')
   const elder=who==='velho'
   if(who==='tata'){
+    const laugh=requestedLaugh(words,who)
+    if(laugh) return laugh
     if (/^(oi |ola )?(tudo bem|como (vai|voce esta|voce ta))$/.test(words)) return 'Estou firme, Maurício. Do que você precisa?'
     if (/^(obrigado|obrigada|valeu|muito obrigado)$/.test(words)) return 'De nada, Maurício.'
     if (/^boa (tarde|noite)$/.test(words)) return (words==='boa tarde'?'Boa tarde':'Boa noite')+', Maurício. O que quer lembrar?'
@@ -460,18 +475,20 @@ function divideDay(value) {
 function welcome() {
   const elder=avatar==='velho'
   return '<h2>'+(elder?'Ô, meu fio':'Oi, Mauricio')+'<span>.</span></h2><p>'+
-    (elder?'O que vamos lembrar hoje?':'O que você quer lembrar?')+
-    '</p><button class="example" data-do="example">'+icon('clock')+'<span>Me lembre de beber água em 30 minutos</span></button>'
+    (elder?'O que vamos lembrar hoje?':'O que você quer lembrar?')+'</p>'+
+    (state.items.length ? '<div class="actions"><button class="inline" data-do="agenda">'+icon('calendar')+'Meus lembretes</button></div>' :
+      '<button class="example" data-do="example">'+icon('clock')+'<span>Me lembre de beber água em 30 minutos</span></button>')
 }
 // The reminder store doubles as a durable inbox. Only transient chat text lives in memory.
 function thread() {
   const now=Date.now()
   const entries = log.filter(entry=>!entry.id || (getItem(entry.id) && noticeAt(getItem(entry.id))>now))
-  const prior = state.items.filter(r=>noticeAt(r)<=now)
+  // A future card cleared from chat still becomes a new voice note at noticeAt.
+  const prior = state.items.filter(r=>noticeAt(r)<=now && !cleared.get(r.id))
   const unread = prior.slice(-50)
   if (focusId && !unread.some(r=>r.id===focusId) && prior.some(r=>r.id===focusId)) unread.push(getItem(focusId))
   for (const item of unread) entries.push({id:item.id,due:true,at:noticeAt(item)})
-  const next=focusId ? getItem(focusId) : !log.length && current().find(i=>noticeAt(i)>now)
+  const next=focusId ? getItem(focusId) : !log.length && current().find(i=>noticeAt(i)>now && !cleared.has(i.id))
   if (next && !entries.some(e=>e.id===next.id)) entries.push({id:next.id,at:today})
   entries.sort((a,b)=>a.at-b.at)
   let html='',lastDay=''
@@ -495,6 +512,7 @@ function dueIds() {
 }
 function render(scroll=true) {
   if (!state) return
+  if (focusId && cleared.delete(focusId)) saveCleared()
   const top = main.scrollTop
   stage.hidden=$('#footer').hidden = $('#tools').hidden = false
   syncAvatar()
@@ -514,6 +532,10 @@ function render(scroll=true) {
 }
 function showSchedule(profile=reminderVoice(voice)) {
   dialog.close()
+  if (cleared.size) {
+    cleared.clear()
+    saveCleared()
+  }
   const items = current()
   const summary=profile==='velho'?
     (items.length?'Vamos ver o que ficou anotado, meu fio.':'Por enquanto não tem nada anotado, meu fio.'):
@@ -743,12 +765,18 @@ async function disablePush() {
 }
 function reset() {
   generation++
+  busy=false
+  focusId=null
   lastReply=null
   history = []
   log = []
+  const now=Date.now()
+  cleared=new Map(state.items.map(item=>[item.id,noticeAt(item)<=now]))
+  saveCleared()
   message.value = ''
   sizeInput()
   render()
+  tell('Nova conversa iniciada.')
 }
 function answer(text,profile=reminderVoice(voice),firm=false) {
   const reply={text,profile,firm,key:'reply-'+(++sequence),at:Date.now()}
@@ -803,15 +831,18 @@ async function send() {
       showEmail(intent.query)
     }
   } catch (err) { if (state && context===generation) answer(err.message,profile) }
-  finally { busy = false; render() }
+  finally {
+    if(context===generation) { busy = false; render() }
+  }
 }
 async function saveReminder(title,due,profile){
+  const context=generation
   const r={id:crypto.randomUUID(),title,due,...(privateApp || !server?{voice:profile,...bridgeOptions()}:{})}
   stopVoice()
   if(server && autoSpeak)voice.unlock()
   if(server)await action('reminders',r)
   else saveLocal([...readLocal().items,r])
-  if(!state)return
+  if(!state || context!==generation)return
   dialog.close()
   focusId=r.id
   log.push({id:r.id,at:Date.now()})
@@ -1066,7 +1097,10 @@ async function run(button, task) {
 }
 document.addEventListener('submit', e=>{
   e.preventDefault()
-  run(e.submitter || e.target.querySelector('button:not([type="button"])'),()=>submit(e.target))
+  // send() owns the busy flag. An earlier request finishing after a reset
+  // must not enable the button during the next request.
+  const button=e.target.id==='composer'?null:e.submitter || e.target.querySelector('button:not([type="button"])')
+  run(button,()=>submit(e.target))
 })
 document.addEventListener('click', e=>{
   const button = e.target.closest('[data-do]')
@@ -1106,6 +1140,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('./sw.js').catch(()=>tell('Não foi possível registrar as notificações.'))
   navigator.serviceWorker.addEventListener('message',e=>{
     if (!['received','reminder'].includes(e.data?.open) || !state) return
+    if (cleared.delete(e.data.id)) saveCleared()
     if (e.data.open==='reminder') {dialog.close();focusId=e.data.id}
     refresh(true).catch(err=>tell(err.message))
   })

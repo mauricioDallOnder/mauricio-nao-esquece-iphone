@@ -1,6 +1,11 @@
 // The text and source are fixed here. No chat content enters media URLs.
 export const mariaAdvice = 'Não diga sim só pra agradar. Se você precisa de tempo, peça. Depois, dê sua resposta.'
 export const mariaLaugh = 'Gargalhada de Maria 7 Saias'
+export const tataLaugh = 'Gargalhada de Seu Tatá Caveira'
+export const laughClips = Object.freeze({
+  maria:Object.freeze(['maria-riso','maria-riso-2','maria-riso-3']),
+  tata:Object.freeze(['tata-riso','tata-riso-2','tata-riso-3'])
+})
 export const phrases = Object.freeze({
   "oi": "Oi, Mauricio! O que você quer lembrar?",
   "tudo": "Tudo bem por aqui, Mauricio! Como posso te ajudar hoje?",
@@ -82,12 +87,19 @@ export function velhoReply(words){
 
 // These are complete conversational requests, never fragments of a task.
 // The client runs the calendar parser first and folds accents in smallTalk.
-export function mariaReply(words){
+export function requestedLaugh(words,who){
+  if(who!=='tata' && who!=='maria') return
   const request=words.replace(/^por favor /,'').replace(/ por favor$/,'')
   const laugh=request.replace(/ (?:pra|para) mim$/,'')
   if (/^(?:(?:me )?(?:da|de|solta|solte)|pode (?:dar|soltar)) (?:uma|a sua|aquela) (?:risada|gargalhada)$/.test(laugh) ||
       /^(?:quero ouvir|mostra|mostre) (?:a )?sua (?:risada|gargalhada)$/.test(laugh) ||
-      /^gargalh[ae]$/.test(laugh)) return mariaLaugh
+      /^gargalh[ae]$/.test(laugh)) return who==='tata'?tataLaugh:mariaLaugh
+}
+
+export function mariaReply(words){
+  const request=words.replace(/^por favor /,'').replace(/ por favor$/,'')
+  const laugh=requestedLaugh(request,'maria')
+  if(laugh) return laugh
   if (/^(?:eu )?(?:errei|fiz besteira|magoei alguem)$/.test(request)) return 'Assuma o que fez. Peça desculpa sem se justificar e pergunte como pode reparar o erro.'
   const anger='Se a raiva ainda está forte, espere antes de responder. Depois, diga com clareza o que te incomodou.'
   if (/^(?:eu )?(?:to|estou) (?:com raiva|brav[oa]|irritad[oa])$/.test(request)) return anger

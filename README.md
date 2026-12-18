@@ -7,8 +7,10 @@
 Toque no nome no alto da conversa e escolha **Maria 7 Saias**, **Seu Tatá Caveira** ou **Preto Velho**. Toque no rosto para ouvir a apresentação. A troca preserva as mensagens, os lembretes e as preferências de voz da Maria.
 
 - **Preto Velho** usa camisa branca, guia de contas e cachimbo de madeira. Ele fala baixo, com voz de senhor, grave e serena. Entre uma frase e outra, ele respira por cerca de quatro décimos de segundo. Experimente “Bom dia, Vovô”, “A bênção” ou “Vovô, me dê um conselho sobre paciência”.
-- **Seu Tatá Caveira** fala com voz grave e firme. No fim da fala, ele solta uma gargalhada grave e seca de 1,25 segundo. Os quatro sons vão perdendo força. A sílaba forte do nome é a última, “tá”. O app também reconhece “Tata” escrito sem acento.
+- **Seu Tatá Caveira** fala com voz grave e firme. No fim da fala, ele solta uma risada grave e seca. Experimente “Seu Tatá, solta uma gargalhada”. A sílaba forte do nome é a última, “tá”. O app também reconhece “Tata” escrito sem acento.
 - **Maria 7 Saias** recebe você com uma voz alegre e uma gargalhada aberta. Nos conselhos, a voz fica mais grave e firme. Os lembretes e os conselhos ficam sem risada. Experimente “Maria, me dê um conselho” e “Maria, solta uma gargalhada”. Em **Conversa**, os dois pedidos funcionam mesmo sem baixar a voz.
+
+Maria e Seu Tatá alternam três gravações de risada cada um. Elas vêm com o app, inclusive para ouvir sem internet. Os áudios foram adaptados de [SnowFightStudios](https://freesound.org/people/SnowFightStudios/sounds/643665/) e [SpliceSound](https://freesound.org/people/SpliceSound/sounds/218310/), ambos sob [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 A apresentação e as saudações “Oi” e “Bom dia” já vêm com o app. Para ouvir outra frase, abra **⋯**, escolha a seção de voz do avatar e use **Frase de teste**. Os lembretes guardam a voz de quem recebeu o pedido, mesmo se você trocar de avatar depois.
 
@@ -55,7 +57,7 @@ Nesta versão local, a inclusão no Calendário é manual. Para ativar a sincron
 3. Quando chegar a hora, o lembrete aparece na conversa, inclusive ao reabrir o app. Toque em **Ouvir** para escutar o texto em português. Os alertas do Calendário não falam sozinhos.
 4. Digite “Meus compromissos” ou abra **⋯ → Meus lembretes**. Toque no título de um lembrete para exportar ou excluir. Se houver uma cópia no calendário, exclua-a também.
 
-**Nova conversa** limpa as mensagens e mantém os lembretes. Eles ficam nos dados do site neste navegador. Usar outro navegador ou abrir o app por um novo ícone pode mostrar outra lista. Limpar os dados do site pode apagar a agenda.
+**Nova conversa** interrompe o áudio e limpa as mensagens e o rascunho. Os compromissos continuam em **Meus lembretes**. Eles ficam nos dados do site neste navegador. Usar outro navegador ou abrir o app por um novo ícone pode mostrar outra lista. Limpar os dados do site pode apagar a agenda.
 
 O modo local reconhece comandos simples em português. **Consultar Gmail** oferece um link para abrir o Gmail. Esta versão não lê a caixa de entrada, não usa a API da OpenAI e não envia notificações automáticas.
 
