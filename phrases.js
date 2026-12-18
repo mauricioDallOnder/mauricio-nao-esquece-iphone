@@ -35,10 +35,34 @@ export const tataClips = Object.freeze({
   [phrases.oi]:'./tata-oi.mp3'
 })
 
-export const velhoIntro = 'Eu sou o Preto Velho. Chegue mais, Maurício. Vamos com calma, meu filho.'
-export const velhoGreeting = 'Ô, meu filho. O que vamos lembrar hoje?'
+export const velhoIntro = 'Eu sou o Preto Velho. Chegue mais, meu fio. Eu tô te ouvindo.'
+export const velhoGreeting = 'Ô, meu fio. O que vamos lembrar hoje?'
+export const velhoMorning = 'Bom dia, meu fio. Vamos ver o que tem pra hoje?'
 export const velhoClips = Object.freeze({
-  [phrases.dia]:'./velho.mp3',
+  [velhoMorning]:'./velho.mp3',
   [velhoIntro]:'./velho-intro.mp3',
   [velhoGreeting]:'./velho-oi.mp3'
 })
+
+// Match whole conversational requests after the calendar parser has run.
+// Never adapt the user's words inside a reminder.
+export function velhoReply(words){
+  if (/^bom dia( mauricio)?$/.test(words)) return velhoMorning
+  if (words==='boa tarde') return 'Boa tarde, meu fio. Como foi o seu dia até aqui?'
+  if (words==='boa noite') return 'Boa noite, meu fio. Quer deixar alguma coisa anotada pra amanhã?'
+  if (/^(sarava|adorei as almas|salve (as almas|os pretos[ -]velhos))$/.test(words)) return 'Adorei as almas. Chegue mais, meu fio. Como vai o seu coração?'
+  if (/^(?:a |sua |a sua )?ben(?:ca|cao)$/.test(words)) return 'Que o seu caminho seja de paz, meu fio. Vá com Deus.'
+  if (/^(?:preciso|quero) (?:conversar|desabafar)(?: com voce)?$/.test(words)) return 'Pode falar, meu fio. Eu tô te ouvindo.'
+  const anger='Quando o café tá quente, a gente espera um pouco. Deixe a raiva baixar antes de responder, meu fio.'
+  if (/^(?:eu )?(?:to|estou) (?:com raiva|bravo|irritado)$/.test(words)) return anger
+  if (/^(?:eu )?(?:errei|fiz besteira|magoei alguem)$/.test(words)) return 'Meu fio, se você magoou alguém, escute o que a pessoa tem a dizer. Peça desculpa e cuide de reparar o que puder.'
+  const request=words.replace(/^(?:(?:me )?(?:da|de)|quero|pode me dar|preciso de) /,'').replace(/ por favor$/,'')
+  const advice=request.match(/^(?:(?:(?:um|outro) )?conselho|me aconselha)(?: (?:sobre|de|pra|para) (paciencia|raiva|perdao|hoje|minha filha|meu filho))?$/)
+  if (!advice) return
+  const subject=advice[1]
+  if (subject==='raiva') return anger
+  if (subject==='perdao') return 'Perdoar leva tempo, meu fio. Você pode querer bem a alguém e ainda assim dizer que não aceita ser tratado daquele jeito.'
+  if (subject==='paciencia' || words.includes('outro conselho')) return 'Quem planta uma semente não fica cavando a terra pra ver se ela brotou. Cuide da terra. Dê tempo ao tempo.'
+  const listener=subject==='minha filha'?'Minha fia':'Meu fio'
+  return listener+', até um nó apertado se solta devagar. Pegue uma ponta de cada vez. Comece pelo que tá ao seu alcance hoje.'
+}

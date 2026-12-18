@@ -18,7 +18,7 @@ export function reminderText({title,due,voice},now=Date.now()) {
     lead=left<60_000?'falta menos de um minuto':
       minutes===1?'falta um minuto':'faltam '+minutes+' minutos'
   } else if(left<=0 && left>-60_000) lead='chegou a hora'
-  const listener=voice==='velho'?'Meu filho':'Maurício'
+  const listener=voice==='velho'?'Meu fio':'Maurício'
   return listener+', '+lead+'. '+title
 }
 

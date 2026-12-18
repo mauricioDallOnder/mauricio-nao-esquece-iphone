@@ -1,6 +1,6 @@
 import { agendaRow, openAgenda } from './agenda-ui.js'
 import { createPlayback, greeting, reminderVoice, reminderText } from './audio.js'
-import { clips, phrases, tataClips, tataIntro, velhoClips, velhoGreeting, velhoIntro } from './phrases.js'
+import { clips, phrases, tataClips, tataIntro, velhoClips, velhoGreeting, velhoIntro, velhoMorning, velhoReply } from './phrases.js'
 import { parseLocal, makeICS, explicitReminder } from './local.js'
 import { $, icon, esc, format, when, inputTime, dialog, modal, tell } from './ui.js'
 
@@ -393,18 +393,15 @@ function smallTalk(text,who){
     if (/^boa (tarde|noite)$/.test(words)) return (words==='boa tarde'?'Boa tarde':'Boa noite')+', Maurício. O que quer lembrar?'
   }
   if (elder) {
-    if (/^(sarava|adorei as almas|salve (as almas|os pretos[ -]velhos))$/.test(words)) return 'Adorei as almas! Chegue mais, meu filho. Como vai o seu coração?'
-    if (/^(?:a |sua |a sua )?ben(?:ca|cao)$/.test(words)) return 'Que o seu caminho seja de paz, meu filho. Como você está?'
-    if (/^(?:(?:(?:me )?(?:da|de)|quero|pode me dar) )?um conselho(?: por favor)?$/.test(words)) return 'Meu filho, quando tudo pede pressa, pare um instante. Escolha uma coisa que você pode fazer agora. O que ficou pesando na sua cabeça?'
-    if (words==='boa tarde') return 'Boa tarde, meu filho. Como foi o seu dia até aqui?'
-    if (words==='boa noite') return 'Boa noite, meu filho. Quer deixar algo anotado para amanhã?'
+    const reply=velhoReply(words)
+    if(reply) return reply
   }
   if (/^(bom dia|boa tarde|boa noite)( mauricio)?$/.test(words)) return words.startsWith('bom')?phrases.dia:words.startsWith('boa tarde')?phrases.tarde:phrases.noite
   if (/^(oi|ola)( mauricio)?$/.test(words) || !words) return elder?velhoGreeting:greeting
-  if (/^(oi |ola )?(tudo bem|como (vai|voce esta|voce ta))$/.test(words)) return elder?'Vou bem, meu filho. E você, como está?':phrases.tudo
+  if (/^(oi |ola )?(tudo bem|como (vai|voce esta|voce ta))$/.test(words)) return elder?'Vou bem, graças a Deus. E como vai o seu coração?':phrases.tudo
   if (/^(quem e voce|se apresente|qual (e )?(o )?seu nome|o que voce (faz|sabe fazer))$/.test(words)) return introductions[who]
   if (/^(fale comigo|fala comigo|voce (me escuta|fala)|teste( de voz| de audio)?)$/.test(words)) return who==='maria'?phrases.testemaria:introductions[who]
-  if (/^(obrigado|obrigada|valeu|muito obrigado)$/.test(words)) return elder?'De nada, meu filho. Vá com calma.':phrases.obrigado
+  if (/^(obrigado|obrigada|valeu|muito obrigado)$/.test(words)) return elder?'De nada, meu fio. Vá com calma.':phrases.obrigado
   if (/^(que horas sao|que hora e|horas)$/.test(words)) return 'Agora são '+clock(new Date())+'.'
   if (/^(que dia e hoje|qual (e )?a data de hoje)$/.test(words)) return 'Hoje é '+format(new Date(),{weekday:'long',day:'numeric',month:'long'})+'.'
 }
@@ -462,7 +459,7 @@ function divideDay(value) {
 }
 function welcome() {
   const elder=avatar==='velho'
-  return '<h2>'+(elder?'Ô, meu filho':'Oi, Mauricio')+'<span>.</span></h2><p>'+
+  return '<h2>'+(elder?'Ô, meu fio':'Oi, Mauricio')+'<span>.</span></h2><p>'+
     (elder?'O que vamos lembrar hoje?':'O que você quer lembrar?')+
     '</p><button class="example" data-do="example">'+icon('clock')+'<span>Me lembre de beber água em 30 minutos</span></button>'
 }
@@ -515,10 +512,13 @@ function render(scroll=true) {
   else main.scrollTop = $('.welcome')?0:scroll ? main.scrollHeight : top
   focusId=null
 }
-function showSchedule(profile) {
+function showSchedule(profile=reminderVoice(voice)) {
   dialog.close()
   const items = current()
-  answer(items.length?'Seus próximos lembretes.':'Você não tem lembretes agendados.',profile)
+  const summary=profile==='velho'?
+    (items.length?'Vamos ver o que ficou anotado, meu fio.':'Por enquanto não tem nada anotado, meu fio.'):
+    (items.length?'Seus próximos lembretes.':'Você não tem lembretes agendados.')
+  answer(summary,profile)
   for (const item of items) {
     log=log.filter(l=>l.id!==item.id)
     log.push({id:item.id,at:Date.now()})
@@ -633,6 +633,11 @@ function refreshVoiceOptions(){
   $('[data-do="cancel-voice"]').hidden=!downloading
   $('[data-do="remove-voice"]').hidden=!voice.hasFiles || removing || downloading || phase==='checking'
   $('#voice-try').hidden=!neural || phase!=='ready'
+  const sample=$('#voice-sample')
+  if(sample.value===sample.defaultValue){
+    sample.defaultValue=avatar==='velho'?'Sente aqui, meu fio. Como foi o seu dia?':'Oi, Maurício! Como foi o seu dia?'
+    sample.value=sample.defaultValue
+  }
   $('[data-do="test-audio"]').hidden=removing || downloading || (voice.soft && phase!=='ready')
   $('#audio-hint').textContent=audioHint()
 }
@@ -810,7 +815,8 @@ async function saveReminder(title,due,profile){
   focusId=r.id
   log.push({id:r.id,at:Date.now()})
   const saved=getItem(r.id)
-  const text=saved?.calendar==='queued'?'Pronto, salvei no calendário e programei o aviso de voz.':
+  const text=saved?.calendar==='queued'?(profile==='velho'?
+    'Tá anotado no calendário, meu fio. Deixei o aviso de voz programado.':'Pronto, salvei no calendário e programei o aviso de voz.'):
     saved?.calendar==='synced'?'Salvei no calendário. O aviso do aplicativo ainda não foi confirmado.':
     linked()?'Salvei no aplicativo. Confira a sincronização com o Google.':
     state.agenda?.available?'Salvei no aplicativo. Para receber avisos, conecte o Google Agenda.':
@@ -959,7 +965,7 @@ async function click(button) {
     case 'preview-native':
       if(speaking?.id===act) return stopVoice()
       $('#audio-hint').textContent=audioHint()
-      return voice.preview(phrases.dia,act,button.dataset.speaker,act==='preview-soft')
+      return voice.preview(act==='preview-velho'?velhoMorning:phrases.dia,act,button.dataset.speaker,act==='preview-soft')
     case 'choose-voice':
       voice.setVoice(button.dataset.speaker,{comparison:true,soft:button.dataset.kind==='soft'})
       return refreshVoiceOptions()
