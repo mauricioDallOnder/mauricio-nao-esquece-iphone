@@ -41,6 +41,7 @@ const serviceErrors={
   'runtime-update':'O motor de voz precisa de uma atualização. Os arquivos salvos serão reaproveitados.',
   missing:'Os arquivos de voz saíram do armazenamento. Baixe de novo pelo menu ⋯.',
   network:'Não foi possível baixar a voz. Confira a conexão e tente de novo.',
+  quota:'O navegador ficou sem espaço para as vozes. Libere espaço e tente de novo.',
   storage:'Não consegui salvar a voz. Verifique o espaço livre e o acesso ao armazenamento.',
   integrity:'Os arquivos de voz não passaram na verificação. Tente baixar de novo.',
   unsupported:'O navegador não iniciou a voz {perfil}. Feche outras abas e tente novamente.',
