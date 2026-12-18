@@ -53,7 +53,21 @@ async function action(path, body={}) {
   if (state) { state = updated; version++ }
 }
 let device = {registered:false,showPreview:false}, speaking, focusId
-const appMeta = () => 'Maria 7 Saias'
+const avatarNames={maria:'Maria 7 Saias',tata:'Seu Tata Caveira',personal:'Meu retrato'}
+const tataIntro='Eu sou o Seu Tata Caveira. Estou aqui, Maurício. O que quer lembrar?'
+const tataClips=Object.freeze({
+  [phrases.dia]:'./tata.mp3',
+  [tataIntro]:'./tata-intro.mp3',
+  [greeting]:'./tata-oi.mp3'
+})
+const canSelect=value=>value==='maria' || value==='tata' || (server && value==='personal')
+let avatar='maria'
+try {
+  const saved=localStorage.getItem('mauricio:face')
+  if(canSelect(saved)) avatar=saved
+} catch {}
+const isTata=()=>avatar==='tata'
+const intro=()=>isTata()?tataIntro:phrases.maria
 const autoAlerts = () => hasPush() && state.push.scheduled !== false
 const clock = value => format(value,{hour:'2-digit',minute:'2-digit'})
 const time = value => '<time>'+clock(value)+'</time>'
@@ -75,6 +89,9 @@ function lock() {
   dialog.innerHTML = ''
   $('#footer').hidden = $('#tools').hidden = true
   $('#mode').textContent = 'Conversa privada'
+  $('#mode').disabled=true
+  $('#mode').removeAttribute('aria-label')
+  delete document.body.dataset.avatar
   main.innerHTML = privateApp ?
     '<div class="card login"><h2>Conversa privada</h2><p class="hint">Entre com a sua conta do ChatGPT para continuar.</p><div class="actions"><a class="primary" target="_top" href="/signin-with-chatgpt?returnTo=%2F">Entrar</a></div></div>' :
     '<form class="card login" id="login"><h2>Entre na sua conta</h2><label for="password">Senha do app</label><input id="password" type="password" required autocomplete="current-password"><div class="actions"><button class="primary">Entrar</button></div><p role="alert" class="error"></p></form>'
@@ -105,11 +122,11 @@ function sound(r) {
 const stage=$('#stage'), portrait=$('#portrait'), voiceSwitch=$('#voice')
 const voiceKey='mauricio:auto-voice'
 const testId='voice-test'
-const isPreview=id=>id==='preview-maria' || id==='preview-soft' || id==='preview-native'
+const isPreview=id=>id==='preview-tata' || id==='preview-maria' || id==='preview-soft' || id==='preview-native'
 let autoSpeak=true, animate, lastReply, sequence=0, generation=0
 try { autoSpeak=localStorage.getItem(voiceKey)!=='off' } catch {}
 const voice = createPlayback({
-  clips,
+  clips,tataClips,
   onInstall:refreshVoiceOptions,
   onRecovery:showRecovery,
   onPressure:relievePressure,
@@ -156,6 +173,7 @@ function showRecovery(){
     return
   }
   recoveryPanel.querySelector('p').textContent=issue
+  recoveryPanel.querySelector('[data-do="retry-maria"]').textContent=isTata()?'Tentar com Tata':'Tentar com Maria'
   recoveryPanel.querySelector('[data-do="local-once"]').hidden=!voice.localAvailable
   const anchor=dialog.open && dialog.querySelector('#audio-hint, .error')
   if(anchor) anchor.before(recoveryPanel)
@@ -175,8 +193,8 @@ function voiceDownload(){
   const partial=missingBytes>0 && missingBytes<totalBytes
   const mb=partial?Math.max(.1,missingBytes/1e6):(totalBytes||108904837)/1e6
   const size=mb.toLocaleString('pt-BR',{maximumFractionDigits:partial?1:0})+' MB'
-  const action=phase==='failed'?'Tentar de novo':update?'Atualizar voz da Maria':
-    partial?'Completar voz da Maria':'Baixar voz da Maria'
+  const who=isTata()?' do Tata':' da Maria'
+  const action=phase==='failed'?'Tentar de novo':(update?'Atualizar voz':partial?'Completar voz':'Baixar voz')+who
   return {size,label:action+' · '+size,partial,update}
 }
 function refreshVoiceOffer(){
@@ -190,7 +208,7 @@ function refreshVoiceOffer(){
   mainAction.disabled=downloading
   const {label,partial}=voiceDownload()
   mainAction.querySelector('strong').textContent=downloading?
-    (progress>=1?'Preparando a voz da Maria…':'Baixando a voz · '+Math.floor(progress*100)+'%'):
+    (progress>=1?'Preparando a voz…':'Baixando a voz · '+Math.floor(progress*100)+'%'):
     label
   voiceOffer.querySelector('.plain').setAttribute('aria-label',downloading?'Cancelar download':'Agora não')
   voiceOffer.querySelector('small').textContent=downloading?'Mantenha o app aberto.':
@@ -208,11 +226,12 @@ function hideVoiceOffer(){
 }
 function syncPortrait() {
   animate?.({...speaking,phase:speaking?.phase||'idle',busy})
-  const label=speaking?'Parar a fala do assistente':lastReply?'Ouvir última resposta':'Ouvir a apresentação de Maria 7 Saias'
+  const label=speaking?'Parar a fala do assistente':lastReply?'Ouvir última resposta':'Ouvir a apresentação de '+(isTata()?avatarNames.tata:avatarNames.maria)
   portrait.setAttribute('aria-label',label)
+  portrait.classList.toggle('can-introduce',isTata() && !speaking && !lastReply)
   portrait.title=label
   const loading=speaking?.retrying?'Tentando novamente':speaking?.stage==='loading'?'Carregando voz':'Preparando voz'
-  $('#sound-label').textContent=speaking?(speaking.phase==='starting'?loading:'Parar áudio'):lastReply?'Ouvir de novo':'Ouvir Maria'
+  $('#sound-label').textContent=speaking?(speaking.phase==='starting'?loading:'Parar áudio'):lastReply?'Ouvir de novo':isTata()?'Ouvir Tata':'Ouvir Maria'
 }
 function volumeButton(){
   voiceSwitch.setAttribute('aria-pressed',String(autoSpeak))
@@ -230,10 +249,10 @@ voiceSwitch.onclick=()=>{
 }
 portrait.onclick=()=>{
   if (speaking) return stopVoice()
-  const reply=lastReply||{text:phrases.maria,key:'greeting'}
+  const reply=lastReply||{text:intro(),key:'greeting'}
   voice.speak(reply.text,reply.key)
 }
-let portraitLoad=0, personalFace=false, portraitPaused=false
+let portraitLoad=0, portraitPaused=false
 // Only after a failed voice startup. Free GPU buffers during the one
 // low-memory retry, keeping the still preview until the first audio part.
 function relievePressure(paused){
@@ -251,20 +270,20 @@ function relievePressure(paused){
   portrait.classList.remove('loading-face')
   portrait.classList.add('still')
 }
-try { personalFace=server && localStorage.getItem('mauricio:face')==='personal' } catch {}
 async function showPortrait(){
   if(portraitPaused || animate || portrait.classList.contains('loading-face')) return
   const load=++portraitLoad
-  const personal=personalFace && server
-  stage.dataset.face=personal?'personal':'maria'
+  const personal=server && avatar==='personal',tata=isTata()
+  stage.dataset.face=avatar
   portrait.classList.add('loading-face')
   try {
     const image=new Image()
-    image.src='./maria.webp'
+    image.src=tata?'./tata.webp':'./maria.webp'
     const [module]=await Promise.all([import('./portrait.js'),image.decode()])
-    if(!personal) await module.loadMaria()
+    if(tata) await module.loadTata?.()
+    else if(!personal) await module.loadMaria()
     if(load!==portraitLoad || !state) return
-    animate=module.attachMaria(portrait,image)
+    animate=tata?module.attachTata(portrait,image):module.attachMaria(portrait,image)
     portrait.classList.remove('still')
     syncPortrait()
   } catch {
@@ -274,16 +293,43 @@ async function showPortrait(){
     }
   } finally { if(load===portraitLoad) portrait.classList.remove('loading-face') }
 }
+function syncAvatar(){
+  const mode=$('#mode')
+  mode.textContent=avatarNames[avatar]
+  mode.setAttribute('aria-label',avatarNames[avatar]+'. Escolher avatar')
+  mode.disabled=false
+  document.body.dataset.avatar=avatar
+  message.placeholder=isTata()?'Mensagem para Tata':'Mensagem para Maria'
+}
 function selectFace(value){
-  if (!server) return
-  personalFace=value==='personal'
-  try { localStorage.setItem('mauricio:face',personalFace?'personal':'maria') } catch {}
+  if(!state || !canSelect(value) || value===avatar) return
+  stopVoice()
+  lastReply=null
   portraitLoad++
   animate?.dispose?.()
   animate=null
-  portrait.classList.remove('loading-face')
+  portrait.classList.remove('loading-face','still')
+  avatar=value
+  try { localStorage.setItem('mauricio:face',avatar) } catch {}
+  syncAvatar()
+  voice.setTata(isTata())
   showPortrait()
+  syncPortrait()
+  refreshVoiceOptions()
 }
+function chooseAvatar(){
+  if(!state) return
+  const option=(id,description)=>{
+    const selected=id===avatar
+    return '<button class="avatar-choice" data-do="select-face" data-face="'+id+'" aria-pressed="'+selected+'">'+
+      '<img src="./'+id+'.webp" alt=""><strong>'+avatarNames[id]+'</strong><small>'+description+'</small>'+
+      (selected?'<span class="avatar-check">'+icon('check')+'</span>':'')+'</button>'
+  }
+  const personal=server?'<button class="row avatar-personal" data-do="select-face" data-face="personal" aria-pressed="'+(avatar==='personal')+'">'+
+    'Meu retrato'+icon(avatar==='personal'?'check':'right')+'</button>':''
+  modal('Escolher avatar','<div id="avatar-choices">'+option('maria','Voz feminina')+option('tata','Voz masculina')+'</div>'+personal)
+}
+$('#mode').onclick=chooseAvatar
 function replay(entry) {
   const active=speaking?.id===entry.key
   return '<button class="replay" data-do="replay" data-key="'+entry.key+'" aria-label="'+
@@ -307,13 +353,15 @@ function speakReply(entry) {
 }
 function smallTalk(text){
   const key=text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[?!.,]+/g,'').trim()
-  if (/^quem e (a )?maria (7|sete) saias$/.test(key)) return phrases.maria
-  const addressed=key.replace(/^(?:(?:oi|ola) )?maria(?: (?:7|sete) saias)?(?: |$)/,'').replace(/ maria(?: (?:7|sete) saias)?$/,'')
+  if (/^quem e (a )?maria (7|sete) saias$/.test(key)) return isTata()?'Maria 7 Saias é a outra assistente. Toque no meu nome para trocar de avatar.':phrases.maria
+  if (/^quem e (o )?(seu )?tata( caveira)?$/.test(key)) return isTata()?tataIntro:'Seu Tata Caveira é o outro assistente. Toque no meu nome para trocar de avatar.'
+  const addressed=key.replace(/^(?:(?:oi|ola) )?(?:maria(?: (?:7|sete) saias)?|(?:seu )?tata(?: caveira)?)(?: |$)/,'')
+    .replace(/ (?:maria(?: (?:7|sete) saias)?|(?:seu )?tata(?: caveira)?)$/,'')
   if (/^(bom dia|boa tarde|boa noite)( mauricio)?$/.test(addressed)) return addressed.startsWith('bom')?phrases.dia:addressed.startsWith('boa tarde')?phrases.tarde:phrases.noite
   if (/^(oi|ola)( mauricio)?$/.test(addressed) || !addressed) return greeting
   if (/^(oi |ola )?(tudo bem|como (vai|voce esta|voce ta))$/.test(addressed)) return phrases.tudo
-  if (/^(quem e voce|se apresente|qual (e )?(o )?seu nome|o que voce (faz|sabe fazer))$/.test(addressed)) return phrases.maria
-  if (/^(fale comigo|fala comigo|voce (me escuta|fala)|teste( de voz| de audio)?)$/.test(addressed)) return phrases.testemaria
+  if (/^(quem e voce|se apresente|qual (e )?(o )?seu nome|o que voce (faz|sabe fazer))$/.test(addressed)) return intro()
+  if (/^(fale comigo|fala comigo|voce (me escuta|fala)|teste( de voz| de audio)?)$/.test(addressed)) return isTata()?tataIntro:phrases.testemaria
   if (/^(obrigado|obrigada|valeu|muito obrigado)$/.test(addressed)) return phrases.obrigado
   if (/^(que horas sao|que hora e|horas)$/.test(addressed)) return 'Agora são '+clock(new Date())+'.'
   if (/^(que dia e hoje|qual (e )?a data de hoje)$/.test(addressed)) return 'Hoje é '+format(new Date(),{weekday:'long',day:'numeric',month:'long'})+'.'
@@ -378,10 +426,11 @@ function render(scroll=true) {
   if (!state) return
   const top = main.scrollTop
   stage.hidden=$('#footer').hidden = $('#tools').hidden = false
+  syncAvatar()
+  if(voice.tata!==isTata()) voice.setTata(isTata())
   showPortrait()
   voice.check()
   refreshVoiceOffer()
-  $('#mode').textContent = appMeta()
   $('.send').disabled = busy
   main.innerHTML = thread()
   $('#shell').classList.toggle('intro',Boolean($('.welcome')))
@@ -442,13 +491,14 @@ function exportEvent(r) {
 }
 
 function voiceOptions(){
+  if(isTata()) return '<option value="neural">Seu Tata Caveira · Grave</option>'
   const maria='<option value="neural">Maria 7 Saias · Conversa</option>'+
     (voice.install.phase==='ready' || voice.soft?'<option value="soft">Maria 7 Saias · Suave</option>':'')
   const natural=voice.voices().map(v=>'<option value="speaker:'+esc(v.id)+'">'+esc(v.name)+' · '+esc(v.lang)+(v.local?'':' · online')+'</option>').join('')
   return maria+(natural?'<optgroup label="Outras vozes do aparelho">'+natural+'</optgroup>':'')
 }
 function updatePreviewButtons(){
-  for(const button of dialog.querySelectorAll('#voice-compare .sample')){
+  for(const button of dialog.querySelectorAll('.sample')){
     const playing=speaking?.id===button.dataset.do
     button.querySelector('.play').innerHTML=icon(playing?'stop':'play')
     button.setAttribute('aria-label',(playing?'Parar ':'Ouvir ')+button.textContent)
@@ -458,7 +508,7 @@ function refreshComparison(busy){
   const native=voice.comparisonVoice
   const softReady=voice.install.phase==='ready'
   const compare=$('#voice-compare')
-  compare.hidden=busy
+  compare.hidden=busy || isTata()
   const hint=$('#voice-tip')
   hint.hidden=busy || softReady || voice.install.phase==='checking'
   hint.textContent=!voice.canNeural?'Este navegador só reproduz as amostras.':
@@ -466,7 +516,8 @@ function refreshComparison(busy){
     'Para usar a Suave nas respostas, instale a voz da Maria abaixo.'
   if(compare.hidden){
     compare.open=false
-    return
+    $('#voice-samples').innerHTML=''
+    return updatePreviewButtons()
   }
   const row=(kind,name,id='')=>{
     const current=id===voice.voiceId && (kind==='soft')===voice.soft
@@ -492,7 +543,10 @@ function refreshVoiceOptions(){
   const downloading=phase==='downloading'
   if(!downloading || !field.length) field.innerHTML=voiceOptions()
   field.value=neural?(voice.soft?'soft':'neural'):'speaker:'+voice.voiceId
-  field.disabled=removing || downloading
+  field.hidden=isTata()
+  $('#voice-title').textContent=isTata()?'Voz do Tata':'Voz de Maria'
+  $('#tata-sample').hidden=!isTata()
+  field.disabled=removing || downloading || isTata()
   refreshComparison(field.disabled)
   $('#voice-progress').hidden=!downloading
   $('#voice-progress').value=progress
@@ -512,7 +566,7 @@ function audioHint(){
     if(!selected) return 'A voz escolhida está indisponível. Selecione a Maria ou outra voz.'
     return selected.local?'Esta voz vai ler todas as respostas.':'Esta voz pode enviar o texto ao serviço de voz do sistema.'
   }
-  if(!voice.canNeural) return 'Este navegador só consegue tocar as gravações da Maria · Conversa.'
+  if(!voice.canNeural) return 'Este navegador só consegue tocar as falas gravadas.'
   if(phase==='checking') return 'Verificando se a voz já está no aparelho…'
   if(phase==='downloading') return progress>=1?'Preparando a voz…':'Baixando a voz · '+Math.floor(progress*100)+'%. Mantenha o app aberto.'
   if(message) return message
@@ -521,12 +575,12 @@ function audioHint(){
   const {size,partial,update}=voiceDownload()
   if(update) return 'A atualização da voz usa os arquivos já salvos. Faltam cerca de '+size+'.'
   if(partial) return 'Faltam cerca de '+size+'. Vou aproveitar os arquivos salvos no aparelho.'
-  return 'Baixe cerca de '+size+' uma vez, de preferência pelo Wi-Fi. A Maria gera o áudio no aparelho, sem enviar suas mensagens.'
+  return 'Baixe cerca de '+size+' uma vez, de preferência pelo Wi-Fi. O áudio é gerado no aparelho, sem enviar suas mensagens.'
 }
 voice.onVoicesChanged(refreshVoiceOptions)
 dialog.addEventListener('change',event=>{
   if (event.target.id==='face-mode') return selectFace(event.target.value)
-  if (event.target.id!=='audio-mode') return
+  if (event.target.id!=='audio-mode' || isTata()) return
   const value=event.target.value
   voice.setVoice(value.startsWith('speaker:')?value.slice(8):'',{soft:value==='soft'})
   refreshVoiceOptions()
@@ -541,7 +595,12 @@ dialog.addEventListener('close',()=>{
 function settings() {
   const commands = '<button class="row" data-do="agenda">'+icon('calendar')+'Meus lembretes</button><button class="row" data-do="email">'+icon('mail')+'Consultar Gmail</button><button class="row" data-do="reset">'+icon('new')+'Nova conversa</button>'
   const install = '<div class="group"><h3>Usar no iPhone</h3><p class="hint">No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Abra o app pelo ícone instalado.</p></div>'
-  const audioPrefs = '<div class="group"><h3>Voz de Maria</h3>'+
+  const options=Object.keys(avatarNames).filter(canSelect)
+    .map(id=>'<option value="'+id+'"'+(id===avatar?' selected':'')+'>'+avatarNames[id]+'</option>').join('')
+  const audioPrefs = '<div class="group"><h3>Aparência</h3>'+
+    '<select class="field" id="face-mode" aria-label="Escolher avatar">'+options+'</select></div>'+
+    '<div class="group"><h3 id="voice-title"></h3>'+
+    '<button id="tata-sample" hidden class="sample inline" data-do="preview-tata"><span class="play"></span>Seu Tata Caveira · Grave</button>'+
     '<select id="audio-mode" class="field" aria-label="Voz das respostas"></select>'+
     '<details hidden id="voice-compare"><summary>Comparar vozes</summary>'+
     '<p class="hint">“'+esc(phrases.dia.replace('Mauricio','Maurício'))+'”</p>'+
@@ -553,8 +612,7 @@ function settings() {
     '<div hidden id="voice-try"><label for="voice-sample">Frase de teste</label>'+
     '<input id="voice-sample" type="text" maxlength="160" autocomplete="off" value="Oi, Maurício! Como foi o seu dia?"></div>'+
     '<button class="inline" data-do="test-audio">'+icon('play')+'Testar áudio</button>'+
-    '<button hidden class="inline warn" data-do="remove-voice">Remover voz baixada</button></div>'+
-    (server?'<div class="group"><h3>Aparência</h3><select class="field" id="face-mode" aria-label="Aparência da assistente"><option value="maria">Maria 7 Saias</option><option value="personal" '+(personalFace?'selected':'')+'>Meu retrato</option></select></div>':'')
+    '<button hidden class="inline warn" data-do="remove-voice">Remover voz baixada</button></div>'
   const offline = '<div class="group"><h3>Modo local</h3><p class="hint">Os lembretes ficam neste navegador. Para ter um aviso com o app fechado, adicione o evento ao Calendário e confirme o alerta.</p></div>'
   if (!server) { modal('Conversa',commands+audioPrefs+offline+(appMode()?'':install)); return refreshVoiceOptions() }
   const preview='<label class="toggle"><input id="preview" type="checkbox" '+(device.showPreview?'checked':'')+'>Mostrar texto do lembrete</label><small>O texto pode aparecer na tela bloqueada.</small>'
@@ -627,7 +685,7 @@ async function send() {
   busy = true
   render()
   try {
-    const request=text.replace(/^maria(?: (?:7|sete) saias)?[,:! ]+\s*/i,'') || text
+    const request=text.replace(/^(?:maria(?: (?:7|sete) saias)?|(?:seu )?tat[aá](?: caveira)?)[,:! ]+\s*/i,'') || text
     let intent = parseLocal(request)
     const casual = !intent && smallTalk(text)
     if (casual) intent={type:'reply',text:casual}
@@ -636,7 +694,7 @@ async function send() {
     }
     if (!casual && (!intent || intent.type==='reply') && state.ai) {
       if (autoSpeak) voice.unlock()
-      intent = await api('plan',{message:text,history:history.slice(-8),timeZone:zone})
+      intent = await api('plan',{message:text,history:history.slice(-8),timeZone:zone,...(isTata()?{avatar:'tata'}:{})})
       if (context!==generation || !state) return
       history.push({role:'user',content:text})
       if (intent.type==='reply') history.push({role:'assistant',content:intent.text})
@@ -726,6 +784,9 @@ async function click(button) {
   const r = state?.items.find(i=>i.id===button.dataset.id)
   switch (act) {
     case 'settings': return settings()
+    case 'select-face':
+      dialog.close()
+      return selectFace(button.dataset.face)
     case 'retry-maria': return voice.retry()
     case 'local-once': return voice.localOnce()
     case 'close-recovery': return stopVoice()
@@ -737,12 +798,13 @@ async function click(button) {
     case 'cancel-voice': return voice.cancelInstall(true)
     case 'remove-voice':
       stopVoice()
-      return modal('Remover a voz neural?', '<p>Vou apagar só os arquivos da voz neural deste aparelho. Seus lembretes e as falas prontas da Maria continuam disponíveis.</p>'+
+      return modal('Remover a voz neural?', '<p>Vou apagar só os arquivos da voz neural deste aparelho. As vozes dos dois avatares usam os mesmos arquivos. Seus lembretes e as falas prontas continuam disponíveis.</p>'+
         '<div class="actions"><button class="secondary" data-do="settings">Voltar</button><button class="inline warn" data-do="confirm-remove-voice">Remover</button></div>')
     case 'confirm-remove-voice':
       hideVoiceOffer()
       voice.removeVoice()
       return settings()
+    case 'preview-tata':
     case 'preview-maria':
     case 'preview-soft':
     case 'preview-native':
@@ -756,7 +818,7 @@ async function click(button) {
       if (speaking?.id===testId) return stopVoice()
       $('#audio-hint').textContent=audioHint()
       const sample=voice.mode==='neural' && voice.install.phase==='ready'?$('#voice-sample').value.trim():''
-      return voice.speak(sample||phrases.testemaria,testId,{test:true})
+      return voice.speak(sample||(isTata()?tataIntro:phrases.testemaria),testId,{test:true})
     }
     case 'close': return dialog.close()
     case 'new': return edit()

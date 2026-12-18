@@ -237,3 +237,57 @@ select.field{appearance:none;padding-right:38px;background:#04111a url("data:ima
 #voice-samples .choose,#voice-samples .current{display:flex;align-items:center;justify-content:center;gap:4px;min-width:72px;font-size:13px;font-weight:600;color:var(--accent)}
 #voice-samples .choose{border:1px solid #6facc852;border-radius:14px}
 #voice-samples .current{color:#c1d9e8}
+
+/* The name in the header opens the avatar chooser. Its tap area also
+   covers the app title on compact touch displays. */
+.identity{position:relative}
+#mode{min-height:0;max-width:100%;text-align:left;white-space:nowrap;line-height:1.45}
+#mode:disabled{opacity:1;cursor:default}
+#mode:enabled:before{content:'';position:absolute;inset:-2px 0}
+#mode:enabled:after{content:'';display:inline-block;width:6px;height:6px;margin:0 3px 4px 8px;transform:rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0}
+#avatar-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.avatar-choice{position:relative;display:flex;flex-direction:column;align-items:center;overflow:hidden;padding-bottom:13px;border:1px solid #324454;background:#11202c;border-radius:18px}
+.avatar-choice img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;background:radial-gradient(ellipse at 50% 59%,#65272b,#0d101b 85%);mask-image:linear-gradient(black 80%,transparent)}
+.avatar-choice[data-face=tata] img{background:radial-gradient(ellipse at 50% 59%,#6b351e,#0c1018 85%)}
+.avatar-choice strong{padding:0 4px;margin-top:3px;letter-spacing:-.02em;font-size:clamp(14px,4vw,16px);font-weight:600}
+.avatar-choice small{font-size:13px;margin-top:2px;color:#b1c2cf}
+.avatar-choice[aria-pressed=true]{border-color:var(--accent)}
+.avatar-check{position:absolute;right:7px;top:7px;background:var(--accent);border-radius:50%;width:23px;height:23px;color:#081822;display:grid;place-items:center}
+.avatar-check svg{width:16px;height:16px;stroke-width:2.7}
+.avatar-personal{justify-content:space-between;font-size:15px;margin-top:10px;padding:12px 5px 0;color:#d5e0e8}
+.avatar-personal[aria-pressed=true]{color:var(--accent)}
+.avatar-personal svg{width:18px;height:18px}
+#tata-sample{color:var(--accent);gap:10px}
+#tata-sample .play{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#c0803f29}
+#tata-sample svg{fill:currentColor;width:18px;height:18px}
+@media(max-height:500px){.avatar-choice img{height:31dvh;object-fit:contain}}
+@media(max-width:350px){.avatar-choice strong{font-size:13px}}
+
+/* Candlelight around the dark hat and cloak. */
+body[data-avatar=tata]{--accent:#ffd597}
+body[data-avatar=tata] #shell{background:radial-gradient(ellipse at 40% 40%,#20151a,#050a12 66%)}
+body[data-avatar=tata] #mode,body[data-avatar=tata] #voice[aria-pressed=true],
+body[data-avatar=tata] .welcome h2 span,body[data-avatar=tata] .example svg,
+#stage[data-face=tata] #meter{color:var(--accent)}
+body[data-avatar=tata] #voice[aria-pressed=true],body[data-avatar=tata] .welcome .example{background:#ffbf7410;border-color:#ffc47d40;box-shadow:none}
+body[data-avatar=tata] #voice[aria-pressed=true]{box-shadow:inset 0 0 0 1px #ffc47d26}
+body[data-avatar=tata] #voice-offer{background:#201c1c;border-color:#d29e5b3b}
+body[data-avatar=tata] #composer:focus-within{border-color:#b49064}
+body[data-avatar=tata] .bubble.mine{background:#6c392b}
+body[data-avatar=tata] .mine time,body[data-avatar=tata] .replay{color:var(--accent)}
+body[data-avatar=tata] .wave i{background:#c29568}
+#shell:not(.intro) #portrait.can-introduce #sound-label{display:inline}
+#stage[data-face=tata]{background:transparent}
+#stage[data-face=tata]:before{display:block;left:50%;width:min(155%,calc(var(--diam)*1.8));transform:translateX(-50%);background:
+ radial-gradient(ellipse at 50% 38%,#e0a25865 0%,#a851263e 26%,transparent 53%),
+ radial-gradient(ellipse at 50% 48%,#662b22 5%,#31191c 35%,transparent 70%)}
+#stage[data-face=tata]:after{content:'';position:absolute;top:50%;left:50%;width:calc(var(--diam)*1.15);height:var(--diam);transform:translate(-50%,-50%);z-index:-1;pointer-events:none;background:
+ radial-gradient(ellipse 4% 5% at 20% 53%,#ffd5929c,#f7a74653 40%,transparent 95%),
+ radial-gradient(ellipse 6% 6% at 84% 61%,#ffc26a53,#ed782229 55%,transparent 100%),
+ radial-gradient(circle at 75% 46%,#ee9a484d,transparent 4%),
+ radial-gradient(circle at 28% 65%,#f8a85364,transparent 5%),
+ radial-gradient(circle at 11% 72%,#ee8a3c43,transparent 4%)}
+#stage[data-face=tata] #portrait:before{background-image:url(./tata.webp)}
+#stage[data-face=tata] .listen{color:#ffebca;background:#1a1212da;border-color:#f6cb8856}
+#stage[data-face=tata][data-phase=speaking] .listen{box-shadow:0 0 24px #e099404a}
+#stage[data-face=tata] #center-face,#stage[data-face=tata] #rotate-help{color:#ffebca;background:#191214d6;border-color:#f6cb8856}

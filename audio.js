@@ -19,22 +19,21 @@ function silence() {
 
 const serviceErrors={
   'runtime-update':'O motor de voz precisa de uma atualização. Os arquivos salvos serão reaproveitados.',
-  missing:'A voz saiu do armazenamento. Baixe de novo em ⋯ → Voz de Maria.',
+  missing:'Os arquivos de voz saíram do armazenamento. Baixe de novo pelo menu ⋯.',
   network:'Não foi possível baixar a voz. Confira a conexão e tente de novo.',
   storage:'Não consegui salvar a voz. Verifique o espaço livre e o acesso ao armazenamento.',
   integrity:'Os arquivos de voz não passaram na verificação. Tente baixar de novo.',
-  unsupported:'O navegador não iniciou a voz da Maria. Feche outras abas e tente novamente.',
-  worker:'A voz da Maria foi interrompida. Feche outras abas e tente novamente.',
-  memory:'Faltou memória para iniciar a voz da Maria. Feche outros apps e tente de novo.',
+  unsupported:'O navegador não iniciou a voz {perfil}. Feche outras abas e tente novamente.',
+  worker:'A voz {perfil} foi interrompida. Feche outras abas e tente novamente.',
+  memory:'Faltou memória para iniciar a voz {perfil}. Feche outros apps e tente de novo.',
   'wasm-policy':'O navegador bloqueou o motor de voz. Abra o app no Safari e tente de novo.',
   'wasm-runtime':'O motor de voz não carregou. Feche outras abas e tente novamente.',
   phonemes:'A leitura em português falhou. Tente novamente com uma frase mais curta.',
   model:'O modelo de voz não carregou. Feche outras abas e tente novamente.',
   timeout:'A voz demorou para responder. Toque para tentar de novo.',
-  synthesis:'Não consegui gerar esta fala com a voz da Maria. Tente de novo.',
+  synthesis:'Não consegui gerar esta fala com a voz {perfil}. Tente de novo.',
   text:'Use uma frase com até 4.000 caracteres para ouvir a voz neural.'
 }
-const workerError=code=>Object.hasOwn(serviceErrors,code)?serviceErrors[code]:serviceErrors.synthesis
 
 // Only an explicit installation can authorize downloading model files. Reading
 // dynamic text is always a separate offline operation, even after cache eviction.
@@ -88,7 +87,7 @@ function neuralWorker(host) {
   return {run,cancel}
 }
 
-export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=>{},onRecovery=()=>{},onPressure=()=>{},clips={},host=window}) {
+export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=>{},onRecovery=()=>{},onPressure=()=>{},clips={},tataClips={},host=window}) {
   // Voice preferences before v4 selected a different speaker for arbitrary
   // text. Start everyone with Maria, preserving both mute and existing files.
   const key='mauricio:explicit-speaker:v4'
@@ -110,13 +109,31 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     try { voiceCache=host.caches?.open('maria-neural-pt-v1').catch(()=>{voiceCache=null}) } catch {}
   }
   let inventory={}
-  let voiceId='', localOnly=false, soft=false, install={phase:'idle',progress:0,message:''}, hasFiles=false
+  let tata=false, voiceId='', localOnly=false, soft=false, install={phase:'idle',progress:0,message:''}, hasFiles=false
   try {
     voiceId=host.localStorage.getItem(key) || ''
     soft=!voiceId && host.localStorage.getItem(softKey)==='1'
     localOnly=Boolean(voiceId && host.localStorage.getItem(localKey)===voiceId)
     hasFiles=host.localStorage.getItem(filesKey)==='1'
   } catch {}
+
+  // The chosen face is stored by the app. A change of face must never
+  // overwrite Maria's preference or interrupt a shared model download.
+  const systemId=()=>tata?'':voiceId
+  const profileName=()=>tata?'do Seu Tata Caveira':'da Maria'
+  function workerError(code){
+    const message=Object.hasOwn(serviceErrors,code)?serviceErrors[code]:serviceErrors.synthesis
+    return message.replace('{perfil}',profileName())
+  }
+  function setTata(value){
+    if(tata===Boolean(value)) return
+    stop()
+    last=null
+    tata=Boolean(value)
+    if(install.message) install={...install,message:''}
+    if(install.phase==='idle' && canNeural && !systemId()) check()
+    else onInstall(install)
+  }
 
   // Keep the text in memory only. Any stop, logout or new request clears it.
   function dismissRecovery(){
@@ -144,7 +161,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     speak(text,id,{test})
   }
   function localOnce(){
-    if(!recovery) return
+    if(tata || !recovery) return
     const {text,id}=recovery
     stop()
     session()
@@ -183,10 +200,10 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
   }
   function check(){
     // Keep both Maria styles available after reopening with a system voice.
-    if((!voiceId || hasFiles) && install.phase==='idle') prepare(false)
+    if((!systemId() || hasFiles) && install.phase==='idle') prepare(false)
   }
   function prepare(download){
-    if ((download && voiceId) || !canNeural || installing() || install.phase==='ready') return
+    if ((download && systemId()) || !canNeural || installing() || install.phase==='ready') return
     // Reuse the initial tap to unlock the eventual playback on iPhone.
     if(download && queued) unlock()
     retainCache()
@@ -241,7 +258,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
         if(!cleared) return fail()
         rememberFiles(false)
         inventory={}
-        status('missing',0,soft?'A voz foi removida. Baixe de novo para ouvir Maria · Suave ou escolha Maria · Conversa.':
+        status('missing',0,!tata && soft?'A voz foi removida. Baixe de novo para ouvir Maria · Suave ou escolha Maria · Conversa.':
           'A voz baixada foi removida. As falas prontas continuam disponíveis.')
       }
     })
@@ -278,7 +295,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
   }
   function unlock() {
     session()
-    if (voiceId) return synth.unlock()
+    if (systemId()) return synth.unlock()
     if (!active) prime()
   }
   function release() {
@@ -311,7 +328,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     release()
     emit(job,'idle')
     if (message) {
-      if(job.preview) onError('Não consegui tocar a amostra da Maria. Toque para tentar de novo.')
+      if(job.preview) onError('Não consegui tocar a amostra '+profileName()+'. Toque para tentar de novo.')
       else report(job,message)
     }
   }
@@ -391,13 +408,19 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     job.track=part.track
     play(job,part.clip)
   }
+  function recording(text){
+    const library=tata?tataClips:clips
+    if(Object.hasOwn(library,text)) return library[text]
+    if(!tata && text===greeting) return './oi.mp3'
+  }
   function playMedia(text,id,{test=false,generate=false,preview=false,softSample=false}={}) {
     const job=active={id,text,test,preview,index:0}
     emit(job,'starting')
     if (!available()) return finish(job,failed)
     if (!generate) {
       // Only a fixed phrase dictionary can supply a media path.
-      const path=softSample?'./suave.mp3':Object.hasOwn(clips,text)?clips[text]:'./oi.mp3'
+      const path=!tata && softSample?'./suave.mp3':recording(text)
+      if(!path) return finish(job,failed)
       job.clipName=path.split('/').pop().split('.')[0]
       return play(job,new URL(path,import.meta.url).href)
     }
@@ -445,7 +468,8 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     }
     function generateAudio(){
       const request={text,offline:true,stream:true}
-      if(soft) request.soft=true
+      if(tata) request.tata=true
+      else if(soft) request.soft=true
       if(job.relaxed) request.lowMemory=true
       neural.run(request,{
         fail,
@@ -463,8 +487,8 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     stop()
     if (typeof text!=='string' || !text.trim()) return
     session()
-    if(voiceId) return synth.speak(text,id,voiceId,{exact:true,localOnly})
-    if(!soft && (Object.hasOwn(clips,text) || text===greeting) && !(test && install.phase==='ready'))
+    if(systemId()) return synth.speak(text,id,voiceId,{exact:true,localOnly})
+    if((tata || !soft) && recording(text) && !(test && install.phase==='ready'))
       return playMedia(text,id)
     if(!canNeural) return report({text,id,test},workerError('unsupported'))
     if(install.phase==='ready') return playMedia(text,id,{test,generate:true})
@@ -475,11 +499,11 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     check()
     onNeedVoice(!automatic)
   }
-  // The comparison uses bundled Maria recordings and a local pt-BR voice.
+  // Only Maria offers an optional local system voice alongside her clips.
   // A tap on Play cannot change the saved speaker or start a model download.
   const brazilian=v=>v.local && /^pt-br(?:-|$)/i.test(v.lang)
   function preview(text,id,speakerId='',softSample=false){
-    if(!Object.hasOwn(clips,text)) return
+    if(!recording(text) || (tata && (speakerId || softSample))) return
     stop()
     session()
     if(!speakerId) return playMedia(text,id,{preview:true,softSample})
@@ -488,6 +512,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     return synth.speak(text,id,speakerId,{exact:true,localOnly:true})
   }
   function setVoice(id,{comparison=false,soft:chooseSoft=false}={}) {
+    if(tata) return
     if(chooseSoft && (id || install.phase!=='ready')) return
     const selected=id && synth.voices().find(v=>v.id===id)
     if((id===voiceId && chooseSoft===soft) || (id && (!selected || (comparison && !brazilian(selected))))) return
@@ -504,14 +529,14 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     else onInstall(install)
   }
   return {
-    speak,stop,clear,unlock,check,get mode(){return voiceId?'system':'neural'},
-    get soft(){return soft},
-    preview,get comparisonVoice(){return available() && synth.available() && synth.voices().find(brazilian)},
-    voices:synth.voices,onVoicesChanged:synth.onVoicesChanged,setVoice,get voiceId(){return voiceId},
+    speak,stop,clear,unlock,check,get mode(){return systemId()?'system':'neural'},
+    setTata,get tata(){return tata},get soft(){return !tata && soft},
+    preview,get comparisonVoice(){return !tata && available() && synth.available() && synth.voices().find(brazilian)},
+    voices:()=>tata?[]:synth.voices(),onVoicesChanged:synth.onVoicesChanged,setVoice,get voiceId(){return systemId()},
     canNeural,get install(){return install},download:()=>prepare(true),cancelInstall,
     get hasFiles(){return hasFiles},removeVoice,
     get recovery(){return recovery?.message},
-    get localAvailable(){return synth.available() && synth.voices().some(v=>v.local)},
+    get localAvailable(){return !tata && synth.available() && synth.voices().some(v=>v.local)},
     retry,localOnce
   }
 }
