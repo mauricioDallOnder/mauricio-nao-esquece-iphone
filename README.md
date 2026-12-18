@@ -48,6 +48,8 @@ Depois da instalação, a síntese funciona sem internet. A primeira frase pode 
 
 Se a voz não iniciar, o app pode pausar a animação 3D para liberar memória e tentar mais uma vez. Se o aviso continuar, toque em **Tentar com** e no nome indicado. Com a Maria, quando houver uma voz local em português disponível, **Voz do iPhone só desta vez** lê apenas aquela resposta. A voz escolhida para as próximas mensagens permanece a mesma.
 
+Se faltar espaço no navegador, o app avisa que as vozes estão disponíveis só até fechar ou recarregar. Os arquivos que couberam ficam salvos. Quando houver espaço, toque em **Completar vozes naturais** para guardar o restante.
+
 Se precisar de espaço, use **Remover vozes naturais** ou **Remover pacote básico**. Cada botão apaga apenas o pacote indicado. Os lembretes, as falas prontas e as risadas continuam disponíveis. Se uma instalação for interrompida, volte ao menu para completar o download.
 
 ## Crie um lembrete

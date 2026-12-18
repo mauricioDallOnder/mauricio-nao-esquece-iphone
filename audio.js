@@ -60,6 +60,10 @@ const serviceErrors={
 // dynamic text is always a separate offline operation, even after cache eviction.
 function neuralWorker(host) {
   let worker,serial=0,timer,natural=false
+  // In a tab with limited persistent storage, retain only the verified model
+  // files that did not fit. Blob references survive worker replacement but
+  // disappear on reload. Never keep chat text or generated audio here.
+  const temporary=new Map()
   function cancel(){
     serial++
     host.clearTimeout(timer)
@@ -92,6 +96,14 @@ function neuralWorker(host) {
       worker.onmessage=({data})=>{
         if(id!==serial || data?.id!==id) return
         if(data.error) return reject(data.error)
+        if(data.temporary && natural && request.prepare){
+          const {sha,blob}=data.temporary
+          if(!/^[a-f0-9]{64}$/.test(sha) || !(blob instanceof Blob))return reject('integrity')
+          temporary.set(sha,blob)
+          watch()
+          return
+        }
+        if(data.cleared && request.clear && natural)temporary.clear()
         if(Number.isFinite(data.progress) && !data.ready && !data.wave){
           watch()
           progress?.(Math.max(0,Math.min(1,data.progress)),data.phase)
@@ -106,10 +118,11 @@ function neuralWorker(host) {
         done(data)
       }
       watch()
+      if(natural && temporary.size && !request.clear)request={...request,temporary:Object.fromEntries(temporary)}
       worker.postMessage({id,...request})
     } catch { reject('unsupported') }
   }
-  return {run,cancel}
+  return {run,cancel,get temporary(){return temporary.size>0}}
 }
 
 export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=>{},onRecovery=()=>{},onPressure=()=>{},clips={},tataClips={},velhoClips={},host=window}) {
@@ -299,7 +312,8 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       pack.inventory={}
       rememberFiles(pack,true)
       if(pack.natural && download) enableNatural(true)
-      status(pack,'ready',1)
+      status(pack,'ready',1,pack.natural && neural.temporary?
+        'Vozes disponíveis até fechar ou recarregar o app. Faltou espaço para salvar todo o pacote.':'')
       check()
     }
     neural.run(download?{...flags,prepare:true}:{...flags,status:true},{
