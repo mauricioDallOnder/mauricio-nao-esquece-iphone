@@ -6,9 +6,9 @@
 
 Toque no nome no alto da conversa e escolha **Maria 7 Saias**, **Seu Tatá Caveira** ou **Preto Velho**. Toque no rosto para ouvir a apresentação. A troca preserva as mensagens, os lembretes e as preferências de voz da Maria.
 
-- **Preto Velho** usa camisa branca, guia de contas e cachimbo de madeira. Ele fala em tom baixo e acolhedor, com pausas curtas que acompanham cada frase. Experimente “Bom dia, Vovô”, “A bênção” ou “Vovô, me dê um conselho sobre paciência”.
+- **Preto Velho** usa camisa branca, guia de contas e cachimbo de madeira. Ele fala em tom baixo e acolhedor, com pausas curtas. Começa os lembretes com “Ô, meu fio” e termina sem risada. Experimente “Bom dia, Vovô”, “A bênção” ou “Vovô, me dê um conselho sobre paciência”.
 - **Seu Tatá Caveira** fala com voz grave e firme. No fim da fala, ele solta uma risada grave e seca. Experimente “Seu Tatá, solta uma gargalhada”. A sílaba forte do nome é a última, “tá”. O app também reconhece “Tata” escrito sem acento.
-- **Maria 7 Saias** recebe você com uma voz alegre e uma gargalhada aberta. Nos conselhos, a voz fica mais grave e firme. Os lembretes e os conselhos ficam sem risada. Experimente “Maria, me dê um conselho” e “Maria, solta uma gargalhada”. Em **Conversa**, os dois pedidos funcionam mesmo sem baixar a voz.
+- **Maria 7 Saias** recebe você com uma voz alegre e uma gargalhada aberta. Nos conselhos, a voz fica mais grave e firme. Ela ri no fim dos lembretes e mantém os conselhos sem risada. Experimente “Maria, me dê um conselho” e “Maria, solta uma gargalhada”. Em **Conversa**, os dois pedidos funcionam mesmo sem baixar a voz.
 
 Maria e Seu Tatá alternam três gravações de risada cada um. Elas vêm com o app, inclusive para ouvir sem internet. Os áudios foram adaptados de [SnowFightStudios](https://freesound.org/people/SnowFightStudios/sounds/643665/) e [SpliceSound](https://freesound.org/people/SpliceSound/sounds/218310/), ambos sob [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 

@@ -110,7 +110,7 @@ export function createVoice({ onState = () => {}, onError = () => {}, host = win
     } catch { warming = null; primed = false; return false }
   }
 
-  function speak(text,id,voiceId='',{exact=false,localOnly=false}={}) {
+  function speak(text,id,voiceId='',{exact=false,localOnly=false,onComplete}={}) {
     stop()
     if (typeof text !== 'string' || !text.trim()) return false
     const job = active = {id,text,index:0}
@@ -157,8 +157,14 @@ export function createVoice({ onState = () => {}, onError = () => {}, host = win
         emit(job,'speaking')
       }
       phrase.onend = () => {
+        if (active !== job) return
         if (!job.started) return fail('not-allowed')
         job.index = text.length
+        if (onComplete) {
+          active=null
+          clear(job.timer)
+          return onComplete()
+        }
         finish(job,false)
       }
       phrase.onerror = event => fail(event?.error)

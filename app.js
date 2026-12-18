@@ -380,7 +380,7 @@ function say(r) {
   // time and keep private calendar text in the on-device neural engine.
   const profile=reminderVoice(voice)
   const text=reminderText({...r,voice:profile})
-  voice.speak(text,r.id,privateApp?{profile}:{})
+  voice.speak(text,r.id,{reminder:true,profile:privateApp?profile:undefined})
 }
 function playReply(entry,automatic=false) {
   // Keep the user's selected device voice for Maria. An earlier speaker can

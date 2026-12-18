@@ -12,16 +12,36 @@ export function reminderVoice({tata,velho,soft}) {
 }
 
 // Use the playback time. The user may open a notification several minutes late.
-export function reminderText({title,due,voice},now=Date.now()) {
+const minutesSpoken=['','um','dois','três','quatro','cinco','seis','sete','oito',
+  'nove','dez','onze','doze','treze','quatorze','quinze']
+export function reminderText({title,due,voice,id},now=Date.now()) {
   const left=Date.parse(due)-now
   const minutes=Math.ceil(left/60_000)
-  let lead='seu lembrete'
-  if(left>0 && minutes<=15){
-    lead=left<60_000?'falta menos de um minuto':
-      minutes===1?'falta um minuto':'faltam '+minutes+' minutos'
-  } else if(left<=0 && left>-60_000) lead='chegou a hora'
-  const listener=voice==='velho'?'Meu fio':'Maurício'
-  return listener+', '+lead+'. '+title
+  const soon=left>0 && minutes<=15
+  const onTime=left<=0 && left>-60_000
+  const when=soon?(left<60_000?'em menos de um minuto':
+    minutes===1?'daqui a um minuto':'daqui a '+minutesSpoken[minutes]+' minutos'):'agora'
+  // Speak tasks and appointments in context. Only change the spoken copy.
+  const task=title.trim().replace(/[.!?]+$/,'') || 'seu compromisso'
+  if(!soon && !onTime){
+    const subject=('de '+task).replace(/^de (a|o|as|os) /i,(_,article)=>'d'+article.toLowerCase()+' ')
+    if(voice==='velho') return 'Ô, meu fio, cê se lembra '+subject+'?'
+    if(voice==='tata') return 'Maurício, não esquece '+subject+'.'
+    return 'Meu bem, lembra '+subject+', hein?'
+  }
+  const action=/^(?:(?:não|se) )?(?:ir|vir|pôr|[a-záàâãçéêíóôõú]+[aei]r)(?:\s|$)/i.test(task)
+  const what=action?'é hora de '+task:'tem '+task
+  const note=when+' '+what
+  const sentence=note[0].toUpperCase()+note.slice(1)+'.'
+  // Vary the phrasing between reminders, keeping replays of a UUID stable.
+  const alternate=/[13579bdf]$/i.test(id || '')
+  if(voice==='velho'){
+    if(action && soon && !alternate) return 'Ô, meu fio, tá lembrado de '+task+'? É '+when+', viu?'
+    return 'Ô, meu fio, '+note+'. Vai com calma, viu?'
+  }
+  if(voice==='tata') return (alternate?'Firmeza, Maurício. ':'Maurício, fica atento. ')+sentence
+  if(alternate) return 'Olha a hora, meu bem! '+sentence
+  return 'Meu bem, '+note+', hein?'
 }
 
 // A short, silent PCM clip lets the initial tap start the same media element
@@ -35,6 +55,30 @@ function silence() {
   for (const [at,value] of [[4,1316],[16,16],[24,8000],[28,16000],[40,1280]]) data.setUint32(at,value,true)
   for (const [at,value] of [[20,1],[22,1],[32,2],[34,16]]) data.setUint16(at,value,true)
   return new Blob([wav],{type:'audio/wav'})
+}
+
+// Decode only the app's fixed recordings, in parallel with local synthesis.
+// The worker delivers mono 24 kHz, signed 16-bit PCM with a 44-byte header.
+async function endingSamples(host,name){
+  try {
+    const Decoder=host.OfflineAudioContext || host.webkitOfflineAudioContext
+    if(!Decoder || !host.fetch) return
+    const response=await host.fetch(new URL('./'+name+'.mp3',import.meta.url),{cache:'force-cache',redirect:'error'})
+    if(!response.ok) return
+    const context=new Decoder(1,1,24000)
+    const decoded=await context.decodeAudioData(await response.arrayBuffer())
+    if(decoded.sampleRate!==24000 || !decoded.length) return
+    return Int16Array.from(decoded.getChannelData(0),v=>Math.round(Math.max(-1,Math.min(1,v))*32767))
+  } catch { /* The regular MP3 player can still finish the message. */ }
+}
+
+function withEnding(wave,samples){
+  // Keep the original data and timing untouched for replay with another take.
+  const header=new DataView(wave.slice(0,44))
+  const size=wave.byteLength-44+samples.byteLength
+  header.setUint32(4,size+36,true)
+  header.setUint32(40,size,true)
+  return new Blob([header,new Uint8Array(wave,44),samples],{type:'audio/wav'})
 }
 
 const serviceErrors={
@@ -184,14 +228,14 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     recovery=null
     onRecovery()
   }
-  function report({text,id,test,profile,firm},message){
-    recovery={text,id,test,profile,firm,message}
+  function report({text,id,test,profile,firm,reminder},message){
+    recovery={text,id,test,profile,firm,reminder,message}
     onRecovery()
     onError(message,{recoverable:true})
   }
   function retry(){
     if(!recovery) return
-    const {text,id,test,profile,firm}=recovery
+    const {text,id,test,profile,firm,reminder}=recovery
     if(active?.blocked && active.id===id) {
       // The first streamed part is already available. The tap must play it
       // synchronously, without waiting for another inference or worker.
@@ -201,14 +245,14 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       emit(active,'starting')
       return nextPart(active)
     }
-    speak(text,id,{test,profile,firm})
+    speak(text,id,{test,profile,firm,reminder})
   }
   function localOnce(){
     if(avatar!=='maria' || !recovery || recovery.profile || laughOnly(recovery.text)) return
-    const {text,id}=recovery
+    const {text,id,reminder}=recovery
     stop()
     session()
-    synth.speak(text,id,'',{localOnly:true})
+    deviceSpeech(text,id,'',{localOnly:true},reminder)
   }
   function status(pack,phase,progress=0,message=''){
     pack.install={...pack.inventory,phase,progress,message}
@@ -262,9 +306,9 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
   }
   function resumeQueued(){
     if(!queued || !ready(queued.profile)) return
-    const {text,id,profile,test,firm}=queued
+    const {text,id,profile,test,firm,reminder}=queued
     queued=null
-    if(!host.document?.hidden) playMedia(text,id,{generate:true,profile,test,firm})
+    if(!host.document?.hidden) playMedia(text,id,{generate:true,profile,test,firm,reminder})
   }
   function enableNatural(value){
     naturalEnabled=value
@@ -400,7 +444,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     if (phase==='speaking' && (job.clipName || job.track)) {
       if(job.clipName) event.clip=job.clipName
       if(job.track) event.track=job.track
-      event.clock=()=>media.currentTime
+      event.clock=()=>media.currentTime-(job.laughing && job.joinedAt || 0)
     }
     onState(event)
   }
@@ -434,6 +478,27 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
   // Each speaker has three different takes. Advance only when the clip
   // actually starts, so a failed iPhone play can retry the same audio.
   const nextLaugh={maria:0,tata:0}
+  const decodedEndings=new Map()
+  function prepareEnding(job){
+    const name=laughClips[job.ending][nextLaugh[job.ending]]
+    const cached=decodedEndings.get(name)
+    if(cached) job.tail={name,samples:cached}
+    else endingSamples(host,name).then(samples=>{
+      if(!samples) return
+      decodedEndings.set(name,samples)
+      if(active===job) job.tail={name,samples}
+    })
+  }
+  function deviceSpeech(text,id,voiceId,options,reminder){
+    if(reminder && available()){
+      prime()
+      options.onComplete=()=>{
+        const job=active={id,text,index:text.length,ending:'maria',reminder:true}
+        playLaugh(job,'maria')
+      }
+    }
+    return synth.speak(text,id,voiceId,options)
+  }
   function playLaugh(job,who){
     const choices=laughClips[who]
     job.laughing=who
@@ -481,12 +546,20 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       }
       audio.ontimeupdate=()=>{
         if (job!==active || !job.started || !Number.isFinite(audio.duration) || audio.duration<=0) return
+        if(job.joinedAt && !job.laughing && audio.currentTime>=job.joinedAt){
+          const who=job.laughing=job.ending
+          nextLaugh[who]=(nextLaugh[who]+1)%laughClips[who].length
+          job.clipName=job.tail.name
+          job.track=undefined
+          job.index=job.text.length
+          return emit(job,'speaking')
+        }
         const index=Math.min(job.text.length,Math.floor(job.text.length*audio.currentTime/audio.duration))
         if (index>job.index) { job.index=index; emit(job,'speaking') }
       }
       audio.onended=()=>{
         if (job!==active) return
-        if (laughing) return finish(job)
+        if (laughing || job.joinedAt) return finish(job)
         if (!job.started) return finish(job,failed)
         if (!job.parts) return completeSpeech(job)
         release()
@@ -512,7 +585,13 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     }
     job.index=0
     job.track=part.track
-    play(job,part.clip)
+    // On iPhone the transition to a second media URL can be blocked. Put the
+    // laugh inside the last WAV if ready, without delaying the first word.
+    if(job.tail && !job.pending && job.cursor===job.parts.length-1){
+      job.joinedAt=(part.wave.byteLength-44)/48000
+      return play(job,withEnding(part.wave,job.tail.samples))
+    }
+    play(job,new Blob([part.wave],{type:'audio/wav'}))
   }
   function standaloneLaugh(text,speaker){
     if(speaker==='tata' && text===tataLaugh) return 'tata'
@@ -524,13 +603,13 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     if(Object.hasOwn(library,text)) return library[text]
     if(speaker==='maria' && text===greeting) return './oi.mp3'
   }
-  function playMedia(text,id,{test=false,generate=false,preview=false,softSample=false,profile,firm=false}={}) {
+  function playMedia(text,id,{test=false,generate=false,preview=false,softSample=false,profile,firm=false,reminder=false}={}) {
     const speaker=profile || selectedProfile()
     const maria=speaker==='maria' || speaker==='soft'
-    const {mood,laugh}=maria?mariaDelivery(text,firm):{}
+    const {mood,laugh}=reminder?{mood:'reminder',laugh:maria}:maria?mariaDelivery(text,firm):{}
     const solo=standaloneLaugh(text,speaker)
     const ending=solo?null:speaker==='tata'?'tata':laugh?'maria':null
-    const job=active={id,text,test,preview,profile,firm,index:0,ending}
+    const job=active={id,text,test,preview,profile,firm,reminder,index:0,ending}
     emit(job,'starting')
     if (!available()) return finish(job,failed)
     if(solo) return playLaugh(job,solo)
@@ -542,6 +621,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       return play(job,new URL(path,import.meta.url).href)
     }
     job.cursor=0
+    if(reminder && ending) prepareEnding(job)
     const pack=usesNatural(speaker)?natural:base
     if (last?.text===text && last.speaker===speaker && last.mood===mood && last.pack===pack) {
       job.parts=last.parts
@@ -569,9 +649,9 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       // If the optional package disappears, an installed basic voice can
       // still read the entire reply. Never repeat an already streamed part.
       if(pack.natural && missing && !job.parts.length && base.install.phase==='ready')
-        return playMedia(text,id,{test,generate:true,profile,firm})
+        return playMedia(text,id,{test,generate:true,profile,firm,reminder})
       if(missing && !job.parts.length){
-        if(!test) queued={text,id,profile,firm}
+        if(!test) queued={text,id,profile,firm,reminder}
         onNeedVoice(true)
       } else report(job,workerError(code,speaker))
     }
@@ -579,7 +659,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       if(active!==job || !job.pending) return
       if(!(wave instanceof ArrayBuffer) || wave.byteLength<=44) return fail('synthesis')
       if(typeof track?.[0]!=='string' || track[0].length!==track[1]?.length) track=undefined
-      job.parts.push({clip:new Blob([wave],{type:'audio/wav'}),track})
+      job.parts.push({wave,track})
       if(job.relaxed && job.parts.length===1) onPressure(false)
       if(!more){
         job.pending=false
@@ -594,7 +674,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       if(speaker==='tata') request.tata=true
       else if(speaker==='velho') request.velho=true
       else if(speaker==='soft') request.soft=true
-      if(maria && mood!=='normal')request.mood=mood
+      if(mood && mood!=='normal')request.mood=mood
       if(job.relaxed) request.lowMemory=true
       neural.run(request,{
         fail,
@@ -608,24 +688,24 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     }
     generateAudio()
   }
-  function speak(text,id,{test=false,automatic=false,profile,firm=false}={}) {
+  function speak(text,id,{test=false,automatic=false,profile,firm=false,reminder=false}={}) {
     stop()
     if (typeof text!=='string' || !text.trim()) return
     session()
     if(profile===undefined){
-      if(systemId() && text!==mariaLaugh) return synth.speak(text,id,voiceId,{exact:true,localOnly})
+      if(systemId() && text!==mariaLaugh) return deviceSpeech(text,id,voiceId,{exact:true,localOnly},reminder)
     } else if(profile!=='tata' && profile!=='velho' && profile!=='soft') profile='maria'
     // Replaying a different avatar's reply keeps its own recordings, even
     // when Maria has a device voice selected or the neural model is absent.
     const speaker=profile || selectedProfile()
     if(standaloneLaugh(text,speaker) || (recording(text,speaker) && !(test && ready(speaker))))
-      return playMedia(text,id,{test,profile,firm})
-    if(!canNeural) return report({text,id,test,profile,firm},workerError('unsupported',profile))
+      return playMedia(text,id,{test,profile,firm,reminder})
+    if(!canNeural) return report({text,id,test,profile,firm,reminder},workerError('unsupported',profile))
     const busy=installing()
-    if(!busy && ready(speaker)) return playMedia(text,id,{test,generate:true,profile,firm})
+    if(!busy && ready(speaker)) return playMedia(text,id,{test,generate:true,profile,firm,reminder})
     if(busy?.install.phase==='removing') return
     // During setup, keep just the latest requested reply, in memory.
-    queued={text,id,profile,test,firm}
+    queued={text,id,profile,test,firm,reminder}
     prime()
     check()
     onNeedVoice(!automatic)

@@ -36,8 +36,8 @@ export const clips = Object.freeze(Object.fromEntries(
   Object.entries(phrases).map(([name,text])=>[text,'./'+name+'.mp3'])
 ))
 
-// Only familiar, upbeat lines have a laugh. A reminder or an open-ended
-// answer can never acquire one from a keyword inside the user's text.
+// For chat replies, only a known greeting can trigger a laugh. Reminder
+// playback is an explicit action, independent of words in the title.
 const greetings = new Set([phrases.oi,phrases.maria,phrases.dia,phrases.tarde,phrases.noite,phrases.tudo])
 export function mariaDelivery(text,firm){
   if (firm || text===mariaAdvice) return {mood:'firm',laugh:false}
