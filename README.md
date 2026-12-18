@@ -47,7 +47,7 @@ Se o navegador apagar dados ou houver arquivos danificados, o download pode ser 
 ## Crie um lembrete
 
 1. Escreva “Me lembre de ligar sábado às 8h” ou toque em **+**. Confira a data e o horário e toque em **Salvar lembrete**.
-2. Na própria mensagem, toque em **Adicionar ao Calendário**. Importe o evento e confira o alerta no horário. Autorize as notificações do Calendário nos Ajustes do iPhone. Se preferir **Opções de aviso → Abrir no Google Agenda**, essa opção envia o título e o horário ao Google.
+2. Na própria mensagem, toque em **Adicionar ao Calendário**. O app deixa a localização, o link e as notas do evento em branco. Importe o evento e confira o alerta no horário. Autorize as notificações do Calendário nos Ajustes do iPhone. Se preferir **Opções de aviso → Abrir no Google Agenda**, essa opção envia o título e o horário ao Google.
 3. Quando chegar a hora, o lembrete aparece na conversa, inclusive ao reabrir o app. Toque em **Ouvir** para escutar o texto em português. Os alertas do Calendário não falam sozinhos.
 4. Digite “Meus compromissos” ou abra **⋯ → Meus lembretes**. Toque no título de um lembrete para exportar ou excluir. Se houver uma cópia no calendário, exclua-a também.
 

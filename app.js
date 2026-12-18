@@ -480,7 +480,7 @@ function details(r) {
     '<div class="actions"><button class="inline warn" data-do="remove" data-id="'+esc(r.id)+'">Excluir</button><button class="secondary" data-do="agenda">Ver agenda</button></div>')
 }
 function exportEvent(r) {
-  const url = URL.createObjectURL(new Blob([makeICS(r,location.href)],{type:'text/calendar;charset=utf-8'}))
+  const url = URL.createObjectURL(new Blob([makeICS(r)],{type:'text/calendar;charset=utf-8'}))
   const link = document.createElement('a')
   link.href = url
   link.download = 'lembrete.ics'
