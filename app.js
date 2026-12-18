@@ -387,6 +387,11 @@ function smallTalk(text,who){
   if(about) return about===who?introductions[who]:'Para conhecer '+avatarNames[about]+', toque no meu nome e escolha o avatar.'
   const words=key.replace(/ (?:maria(?: (?:7|sete) saias)?|(?:seu )?tata(?: caveira)?|preto[ -]velho|vovo)$/,'')
   const elder=who==='velho'
+  if(who==='tata'){
+    if (/^(oi |ola )?(tudo bem|como (vai|voce esta|voce ta))$/.test(words)) return 'Estou firme, Maurício. Do que você precisa?'
+    if (/^(obrigado|obrigada|valeu|muito obrigado)$/.test(words)) return 'De nada, Maurício.'
+    if (/^boa (tarde|noite)$/.test(words)) return (words==='boa tarde'?'Boa tarde':'Boa noite')+', Maurício. O que quer lembrar?'
+  }
   if (elder) {
     if (/^(sarava|adorei as almas|salve (as almas|os pretos[ -]velhos))$/.test(words)) return 'Adorei as almas! Chegue mais, meu filho. Como vai o seu coração?'
     if (/^(?:a |sua |a sua )?ben(?:ca|cao)$/.test(words)) return 'Que o seu caminho seja de paz, meu filho. Como você está?'
