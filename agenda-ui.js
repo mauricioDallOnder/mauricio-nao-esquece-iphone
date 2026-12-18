@@ -51,7 +51,7 @@ function pushControls(state, hasPush, appMode, ios) {
   if (!appMode) return '<p class="hint">No Safari, toque em <strong>Compartilhar → Adicionar à Tela de Início</strong>. Depois, abra o app pelo ícone e volte a <strong>⋯ → Calendário e voz</strong>.</p>'
   if (!state.push?.configured) return '<p class="hint">O envio de notificações pelo app está indisponível. Confira os alertas do Calendário.</p>'
   if (hasPush) return `
-    <p class="hint">Avisos permitidos neste iPhone. Toque na notificação e depois em <strong>Ouvir</strong> para escutar o avatar que salvou o lembrete.</p>
+    <p class="hint">Avisos permitidos neste iPhone. Toque na notificação e depois em <strong>Ouvir</strong> para ouvir o lembrete com a voz do avatar selecionado.</p>
     <div class="actions"><button class="secondary" data-do="agenda-test">${icon('bell')}Testar notificação</button></div>
     <button class="inline" data-do="agenda-disable">Desativar avisos neste iPhone</button>`
   return `

@@ -376,10 +376,11 @@ function updateVoices() {
 function stopVoice() { voice.stop() }
 function say(r) {
   if (speaking?.id===r.id) return stopVoice()
-  // Local reminders keep the selected system reader for Maria. Private
-  // calendar messages always use their own on-device neural voice.
-  const system=!server && r.voice==='maria' && voice.mode==='system'
-  voice.speak(reminderText(r),r.id,r.voice && !system?{profile:r.voice}:{})
+  // The saved sender belongs to the notification. Choose the reader at tap
+  // time and keep private calendar text in the on-device neural engine.
+  const profile=reminderVoice(voice)
+  const text=reminderText({...r,voice:profile})
+  voice.speak(text,r.id,privateApp?{profile}:{})
 }
 function playReply(entry,automatic=false) {
   // Keep the user's selected device voice for Maria. An earlier speaker can
@@ -569,7 +570,7 @@ function edit(proposal={}) {
   const profile=proposal.voice||reminderVoice(voice)
   modal('Novo lembrete','<form id="create" data-profile="'+profile+'"><label for="title">Lembrar de</label><input maxlength="200" id="title" value="'+esc(title)+'" required placeholder="Ex. Ligar para o dentista">'+
     '<label for="due">Data e hora</label><input required type="datetime-local" id="due" value="'+inputTime(planned)+'"><small>'+esc(zone.replaceAll('_',' '))+'</small>'+
-    (privateApp || !server?'<small>Voz '+voiceLabel(speaker(profile))+'</small>':'')+
+    (privateApp || !server?'<small>Aviso '+voiceLabel(speaker(profile))+'</small>':'')+
     '<div class="card"><h3>'+(linked()?'Calendário e voz':autoAlerts()?'Notificação do app':'Aviso pelo Calendário')+'</h3><p class="hint">'+
     (linked()?'Salvo também no Google Agenda. '+(applePush()?'O aviso de voz é programado para 15 minutos antes ou assim que você salvar, se faltar menos tempo.':'Ative os avisos do app neste iPhone.'):autoAlerts()?'O servidor enviará o aviso no horário escolhido.':'Depois de salvar, adicione o evento ao Calendário e confira o alerta para ser avisado com o app fechado.')+'</p></div>'+
     '<div class="actions"><button class="secondary" type="button" data-do="close">Cancelar</button><button class="primary">Salvar lembrete</button></div></form>')

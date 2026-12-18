@@ -12,7 +12,7 @@ Toque no nome no alto da conversa e escolha **Maria 7 Saias**, **Seu Tatá Cavei
 
 Maria e Seu Tatá alternam três gravações de risada cada um. Elas vêm com o app, inclusive para ouvir sem internet. Os áudios foram adaptados de [SnowFightStudios](https://freesound.org/people/SnowFightStudios/sounds/643665/) e [SpliceSound](https://freesound.org/people/SpliceSound/sounds/218310/), ambos sob [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-A apresentação e as saudações “Oi” e “Bom dia” já vêm com o app. Para ouvir outra frase, abra **⋯**, escolha a seção de voz do avatar e use **Frase de teste**. Os lembretes guardam a voz de quem recebeu o pedido, mesmo se você trocar de avatar depois.
+A apresentação e as saudações “Oi” e “Bom dia” já vêm com o app. Para ouvir outra frase, abra **⋯**, escolha a seção de voz do avatar e use **Frase de teste**. Ao tocar em **Ouvir**, você escuta o lembrete na voz do avatar selecionado. Para ouvir o mesmo lembrete com outra voz, troque de avatar e toque em **Ouvir** de novo.
 
 Arraste o rosto para girar a cabeça 3D em 360°. Toque em **Centralizar** para voltar à posição inicial. Com o foco no rosto, use as setas para girar e **Home** para centralizar. A rotação manual funciona mesmo com a redução de movimento ativada. Sem WebGL 2, o app mostra uma imagem estática e a voz continua disponível.
 
