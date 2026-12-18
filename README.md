@@ -2,13 +2,15 @@
 
 [Abra a versão local no Safari](https://mauriciodallonder.github.io/mauricio-nao-esquece-iphone/). Toque em **Compartilhar → Adicionar à Tela de Início**. Abra o app pelo ícone instalado antes de criar seus lembretes.
 
-## Escolha entre Maria 7 Saias e Seu Tata Caveira
+## Escolha seu avatar
 
-1. Toque no nome do avatar no topo da conversa. Escolha **Seu Tata Caveira** ou **Maria 7 Saias**. Você também pode trocar em **⋯ → Aparência**.
-2. Logo após a troca, toque no rosto para ouvir a apresentação. Você também pode usar o botão **Ouvir Tata** ou **Ouvir Maria** ou perguntar “Quem é você?”
-3. Experimente “Oi” e “Bom dia”. Essas duas saudações e a apresentação do Tata já vêm gravadas com uma voz masculina grave em português do Brasil.
+Toque no nome no alto da conversa e escolha **Maria 7 Saias**, **Seu Tatá Caveira** ou **Preto Velho**. Toque no rosto para ouvir a apresentação. A troca preserva as mensagens, os lembretes e as preferências de voz da Maria.
 
-Ao escolher o Tata, o app ativa a voz dele. Em **⋯ → Voz do Tata**, toque em **Seu Tata Caveira · Grave** para ouvir uma amostra. Ao voltar para a Maria, você recupera a voz que escolheu para ela. A troca preserva a conversa e os lembretes.
+- **Preto Velho** usa camisa branca, guia de contas e cachimbo de madeira. Ele fala devagar, com uma voz madura e tranquila. Experimente “Oi, Preto Velho”, “A bênção” ou “Vovô, me dê um conselho”.
+- **Seu Tatá Caveira** tem uma voz grave e dá uma risada curta no fim de cada resposta e lembrete. A sílaba forte do nome é a última, “tá”. O app também reconhece “Tata” escrito sem acento.
+- **Maria 7 Saias** oferece os perfis **Conversa** e **Suave**.
+
+A apresentação e as saudações “Oi” e “Bom dia” já vêm com o app. Para ouvir outra frase, abra **⋯**, escolha a seção de voz do avatar e use **Frase de teste**. Os lembretes guardam a voz de quem recebeu o pedido, mesmo se você trocar de avatar depois.
 
 Arraste o rosto para girar a cabeça 3D em 360°. Toque em **Centralizar** para voltar à posição inicial. Com o foco no rosto, use as setas para girar e **Home** para centralizar. A rotação manual funciona mesmo com a redução de movimento ativada. Sem WebGL 2, o app mostra uma imagem estática e a voz continua disponível.
 
@@ -32,17 +34,17 @@ Se aparecer **Amostra** ao lado de **Suave**, instale a voz da Maria para libera
 
 ## Instale a voz para ler textos novos
 
-**Se a voz da versão 12 ainda estiver instalada, o Tata pode ler novas respostas e lembretes sem baixar o modelo novamente.** Os três perfis de voz usam os mesmos arquivos. A instalação da versão 11 também é compatível.
+**Se as vozes da Maria ou do Seu Tatá já estão instaladas, o Preto Velho usa os mesmos arquivos.** Os quatro perfis compartilham um único modelo, que também funciona com os arquivos salvos nas versões 11 e 12.
 
-1. Acima do campo de mensagem ou no menu **⋯**, toque em **Baixar voz do Tata** ou **Baixar voz da Maria**, conforme o avatar. A primeira instalação usa cerca de **109 MB**. Se os arquivos da versão 10 ainda estiverem salvos, a atualização usa cerca de **10,6 MB**.
+1. Acima do campo de mensagem ou no menu **⋯**, toque em **Baixar voz** para o avatar selecionado. A primeira instalação usa cerca de **109 MB**. Se os arquivos da versão 10 ainda estiverem salvos, a atualização usa cerca de **10,6 MB**.
 2. Prefira o Wi-Fi e mantenha o app aberto. Se o download foi interrompido, o app indica quanto falta para completá-lo. Se falhar, toque em **Tentar de novo**.
-3. Em **Voz do Tata** ou **Voz de Maria**, escreva uma frase sua em **Frase de teste** e toque em **Testar áudio**. Para a Maria, selecione **Maria 7 Saias · Conversa** ou **Maria 7 Saias · Suave**.
+3. Na seção de voz do seu avatar, escreva uma frase sua em **Frase de teste** e toque em **Testar áudio**. Para a Maria, selecione **Maria 7 Saias · Conversa** ou **Maria 7 Saias · Suave**.
 
 Depois da instalação, a síntese funciona sem internet. A primeira frase pode levar alguns segundos. O app lê respostas longas em trechos, com possíveis pausas entre eles.
 
-Se a voz não iniciar, o app pode pausar a animação 3D para liberar memória e tentar mais uma vez. Se o aviso continuar, toque em **Tentar com Tata** ou **Tentar com Maria**. Com a Maria, quando houver uma voz local em português disponível, **Voz do iPhone só desta vez** lê apenas aquela resposta. A voz escolhida para as próximas mensagens permanece a mesma.
+Se a voz não iniciar, o app pode pausar a animação 3D para liberar memória e tentar mais uma vez. Se o aviso continuar, toque em **Tentar com** e no nome indicado. Com a Maria, quando houver uma voz local em português disponível, **Voz do iPhone só desta vez** lê apenas aquela resposta. A voz escolhida para as próximas mensagens permanece a mesma.
 
-Se o navegador apagar dados ou houver arquivos danificados, o download pode ser maior que o estimado. Para liberar espaço, toque em **Remover voz baixada** e confirme. Isso remove o modelo compartilhado pelos dois avatares. Seus lembretes, as 23 falas prontas de **Conversa** e as três gravações do Tata continuam disponíveis.
+Se o navegador apagar dados ou houver arquivos danificados, o download pode ser maior que o estimado. Para liberar espaço, toque em **Remover voz baixada** e confirme. Isso remove o modelo compartilhado pelos três avatares. Seus lembretes, as 23 falas prontas de **Conversa** e as gravações do Seu Tatá e do Preto Velho continuam disponíveis.
 
 ## Crie um lembrete
 
@@ -59,12 +61,14 @@ O modo local reconhece comandos simples em português. **Consultar Gmail** ofere
 
 ## Créditos e licenças
 
-Os dois avatares são interpretações artísticas originais inspiradas na Umbanda. O app usa o Three.js para criar o crânio e a mandíbula articulada do Seu Tata Caveira. Ele usa cartola preta com faixa vermelha, casaca, medalhão dourado e uma rosa na lapela.
+Os três avatares são interpretações artísticas originais inspiradas na Umbanda. O app usa o Three.js para criar o crânio e a mandíbula articulada do Seu Tatá Caveira. Ele usa cartola preta com faixa vermelha, casaca, medalhão dourado e uma rosa na lapela.
+
+O Preto Velho tem cabelo e barba grisalhos. O app modela em 3D o rosto, a camisa, as contas e o cachimbo. O cachimbo acompanha os movimentos da boca.
 
 Maria traz uma rosa vermelha nos cabelos pretos, brincos dourados, colares de contas e uma roupa com babados vermelhos e pretos.
 
 O app gera os cabelos e os adornos da Maria em 3D por código. A textura da parte frontal do rosto foi criada com o ImageGen e acompanha os movimentos da malha facial. A malha da cabeça foi adaptada de recursos do MakeHuman distribuídos em `ara3d-data@1.3.1` sob [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-As 23 falas de **Conversa**, a amostra de **Suave**, as três gravações do Tata e as respostas produzidas no aparelho usam o [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). **Conversa** combina os estilos `pf_dora` e `af_heart`. **Suave** combina `pf_dora` e `af_nova`. A voz do Tata combina `pm_santa`, `am_michael` e `am_onyx`. O eSpeak NG (GPLv3) identifica os fonemas dos novos textos e o Kokoro gera o áudio com ONNX Runtime Web 1.18.0 (MIT).
+As 23 falas de **Conversa**, a amostra de **Suave**, as gravações do Seu Tatá e do Preto Velho e as respostas produzidas no aparelho usam o [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). **Conversa** combina os estilos `pf_dora` e `af_heart`. **Suave** combina `pf_dora` e `af_nova`. A voz do Seu Tatá combina `pm_santa`, `am_michael` e `am_onyx`. A do Preto Velho combina `pm_santa`, `am_santa` e `bm_lewis`. O eSpeak NG (GPLv3) identifica os fonemas dos novos textos e o Kokoro gera o áudio com ONNX Runtime Web 1.18.0 (MIT).
 
 A instalação baixa os arquivos do jsDelivr ou unpkg e verifica os hashes SHA-256. A síntese neural não envia suas mensagens nem o áudio a esses serviços. Consulte os créditos, as licenças e as referências ao código-fonte em [neural-worker.js](neural-worker.js) (GPLv3).

@@ -27,3 +27,18 @@ export const phrases = Object.freeze({
 export const clips = Object.freeze(Object.fromEntries(
   Object.entries(phrases).map(([name,text])=>[text,'./'+name+'.mp3'])
 ))
+
+export const tataIntro = 'Eu sou o Seu Tatá Caveira. Estou aqui, Maurício. O que quer lembrar?'
+export const tataClips = Object.freeze({
+  [phrases.dia]:'./tata.mp3',
+  [tataIntro]:'./tata-intro.mp3',
+  [phrases.oi]:'./tata-oi.mp3'
+})
+
+export const velhoIntro = 'Eu sou o Preto Velho. Chegue mais, Maurício. Vamos com calma, meu filho.'
+export const velhoGreeting = 'Ô, meu filho. O que vamos lembrar hoje?'
+export const velhoClips = Object.freeze({
+  [phrases.dia]:'./velho.mp3',
+  [velhoIntro]:'./velho-intro.mp3',
+  [velhoGreeting]:'./velho-oi.mp3'
+})

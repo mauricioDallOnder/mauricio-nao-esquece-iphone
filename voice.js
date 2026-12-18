@@ -133,7 +133,9 @@ export function createVoice({ onState = () => {}, onError = () => {}, host = win
         return false
       }
       // Preserve character positions for lip sync, even with the spoken accent.
-      const phrase = job.phrase = new Utterance(text.replace(/\bmauricio\b/gi,'Maurício'))
+      const phrase = job.phrase = new Utterance(text
+        .replace(/\bmauricio\b/gi,'Maurício')
+        .replace(/\btata\b/gi,'Tatá'))
       if (selected) phrase.voice = selected.voice
       phrase.lang = selected?.lang || 'pt-BR'
       phrase.rate = 0.96

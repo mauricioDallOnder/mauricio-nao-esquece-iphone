@@ -1,6 +1,6 @@
 import { agendaRow, openAgenda } from './agenda-ui.js'
 import { createPlayback, greeting, reminderVoice, reminderText } from './audio.js'
-import { clips, phrases } from './phrases.js'
+import { clips, phrases, tataClips, tataIntro, velhoClips, velhoGreeting, velhoIntro } from './phrases.js'
 import { parseLocal, makeICS, explicitReminder } from './local.js'
 import { $, icon, esc, format, when, inputTime, dialog, modal, tell } from './ui.js'
 
@@ -54,21 +54,21 @@ async function action(path, body={}) {
   if (state) { state = updated; version++ }
 }
 let device = {registered:false,showPreview:false}, speaking, focusId
-const avatarNames={maria:'Maria 7 Saias',tata:'Seu Tata Caveira',personal:'Meu retrato'}
-const tataIntro='Eu sou o Seu Tata Caveira. Estou aqui, Maurício. O que quer lembrar?'
-const tataClips=Object.freeze({
-  [phrases.dia]:'./tata.mp3',
-  [tataIntro]:'./tata-intro.mp3',
-  [greeting]:'./tata-oi.mp3'
-})
-const canSelect=value=>value==='maria' || value==='tata' || (server && value==='personal')
+const avatarNames={maria:'Maria 7 Saias',tata:'Seu Tatá Caveira',velho:'Preto Velho',personal:'Meu retrato'}
+const shortNames={maria:'Maria',tata:'Seu Tatá',velho:'Preto Velho'}
+const voiceStyles={maria:'Conversa',tata:'Grave',velho:'Serena'}
+const introductions={maria:phrases.maria,tata:tataIntro,velho:velhoIntro}
+const canSelect=value=>Object.hasOwn(shortNames,value) || (server && value==='personal')
 let avatar='maria'
 try {
   const saved=localStorage.getItem('mauricio:face')
   if(canSelect(saved)) avatar=saved
 } catch {}
-const isTata=()=>avatar==='tata'
-const intro=()=>isTata()?tataIntro:phrases.maria
+// The personal portrait and Maria's optional soft voice both belong to Maria.
+const speaker=(profile=avatar)=>profile==='tata' || profile==='velho'?profile:'maria'
+const fixedVoice=()=>speaker()!=='maria'
+const voiceLabel=who=>(who==='maria'?'da ':'do ')+shortNames[who]
+const intro=()=>introductions[speaker()]
 const linked = () => Boolean(privateApp && state?.agenda?.connected)
 const applePush = () => hasPush() && subscription.endpoint.startsWith('https://web.push.apple.com/')
 const bridgeOptions = () => linked() ? {sync:true,...(applePush()?{endpoint:subscription.endpoint}:{})} : {}
@@ -127,11 +127,11 @@ function sound(r) {
 const stage=$('#stage'), portrait=$('#portrait'), voiceSwitch=$('#voice')
 const voiceKey='mauricio:auto-voice'
 const testId='voice-test'
-const isPreview=id=>id==='preview-tata' || id==='preview-maria' || id==='preview-soft' || id==='preview-native'
+const isPreview=id=>id==='preview-tata' || id==='preview-velho' || id==='preview-maria' || id==='preview-soft' || id==='preview-native'
 let autoSpeak=true, animate, lastReply, sequence=0, generation=0
 try { autoSpeak=localStorage.getItem(voiceKey)!=='off' } catch {}
 const voice = createPlayback({
-  clips,tataClips,
+  clips,tataClips,velhoClips,
   onInstall:refreshVoiceOptions,
   onRecovery:showRecovery,
   onPressure:relievePressure,
@@ -178,7 +178,7 @@ function showRecovery(){
     return
   }
   recoveryPanel.querySelector('p').textContent=issue
-  recoveryPanel.querySelector('[data-do="retry-maria"]').textContent=(voice.pendingProfile ? voice.pendingProfile==='tata' : isTata())?'Tentar com Tata':'Tentar com Maria'
+  recoveryPanel.querySelector('[data-do="retry-maria"]').textContent='Tentar com '+shortNames[speaker(voice.pendingProfile)]
   recoveryPanel.querySelector('[data-do="local-once"]').hidden=!voice.localAvailable
   const anchor=dialog.open && dialog.querySelector('#audio-hint, .error')
   if(anchor) anchor.before(recoveryPanel)
@@ -198,7 +198,7 @@ function voiceDownload(){
   const partial=missingBytes>0 && missingBytes<totalBytes
   const mb=partial?Math.max(.1,missingBytes/1e6):(totalBytes||108904837)/1e6
   const size=mb.toLocaleString('pt-BR',{maximumFractionDigits:partial?1:0})+' MB'
-  const who=(voice.pendingProfile ? voice.pendingProfile==='tata' : isTata())?' do Tata':' da Maria'
+  const who=' '+voiceLabel(speaker(voice.pendingProfile))
   const action=phase==='failed'?'Tentar de novo':(update?'Atualizar voz':partial?'Completar voz':'Baixar voz')+who
   return {size,label:action+' · '+size,partial,update}
 }
@@ -217,7 +217,7 @@ function refreshVoiceOffer(){
     label
   voiceOffer.querySelector('.plain').setAttribute('aria-label',downloading?'Cancelar download':'Agora não')
   voiceOffer.querySelector('small').textContent=downloading?'Mantenha o app aberto.':
-    (message || (partial?'Vou usar os arquivos já salvos.':'A mesma voz em todas as respostas.'))
+    (message || (partial?'Vou usar os arquivos já salvos.':'Um download para os três avatares.'))
 }
 function downloadMaria(){
   showVoiceOffer=true
@@ -231,12 +231,12 @@ function hideVoiceOffer(){
 }
 function syncPortrait() {
   animate?.({...speaking,phase:speaking?.phase||'idle',busy})
-  const label=speaking?'Parar a fala do assistente':lastReply?'Ouvir última resposta':'Ouvir a apresentação de '+(isTata()?avatarNames.tata:avatarNames.maria)
+  const label=speaking?'Parar a fala do assistente':lastReply?'Ouvir última resposta':'Ouvir a apresentação de '+avatarNames[speaker()]
   portrait.setAttribute('aria-label',label)
-  portrait.classList.toggle('can-introduce',isTata() && !speaking && !lastReply)
+  portrait.classList.toggle('can-introduce',fixedVoice() && !speaking && !lastReply)
   portrait.title=label
   const loading=speaking?.retrying?'Tentando novamente':speaking?.stage==='loading'?'Carregando voz':'Preparando voz'
-  $('#sound-label').textContent=speaking?(speaking.phase==='starting'?loading:'Parar áudio'):lastReply?'Ouvir de novo':isTata()?'Ouvir Tata':'Ouvir Maria'
+  $('#sound-label').textContent=speaking?(speaking.phase==='starting'?loading:'Parar áudio'):lastReply?'Ouvir de novo':'Ouvir '+shortNames[speaker()]
 }
 function volumeButton(){
   voiceSwitch.setAttribute('aria-pressed',String(autoSpeak))
@@ -255,7 +255,7 @@ voiceSwitch.onclick=()=>{
 portrait.onclick=()=>{
   if (speaking) return stopVoice()
   const reply=lastReply||{text:intro(),key:'greeting'}
-  voice.speak(reply.text,reply.key)
+  playReply(reply)
 }
 let portraitLoad=0, portraitPaused=false
 // Only after a failed voice startup. Free GPU buffers during the one
@@ -278,17 +278,20 @@ function relievePressure(paused){
 async function showPortrait(){
   if(portraitPaused || animate || portrait.classList.contains('loading-face')) return
   const load=++portraitLoad
-  const personal=server && avatar==='personal',tata=isTata()
+  const personal=server && avatar==='personal',tata=avatar==='tata',velho=avatar==='velho'
   stage.dataset.face=avatar
   portrait.classList.add('loading-face')
   try {
     const image=new Image()
-    image.src=tata?'./tata.webp':'./maria.webp'
+    image.src=velho?'./velho.webp':tata?'./tata.webp':'./maria.webp'
     const [module]=await Promise.all([import('./portrait.js'),image.decode()])
-    if(tata) await module.loadTata?.()
+    if(velho) await module.loadVelho?.()
+    else if(tata) await module.loadTata?.()
     else if(!personal) await module.loadMaria()
     if(load!==portraitLoad || !state) return
-    animate=tata?module.attachTata(portrait,image):module.attachMaria(portrait,image)
+    if(velho) animate=module.attachVelho(portrait,image)
+    else if(tata) animate=module.attachTata(portrait,image)
+    else animate=module.attachMaria(portrait,image)
     portrait.classList.remove('still')
     syncPortrait()
   } catch {
@@ -304,7 +307,7 @@ function syncAvatar(){
   mode.setAttribute('aria-label',avatarNames[avatar]+'. Escolher avatar')
   mode.disabled=false
   document.body.dataset.avatar=avatar
-  message.placeholder=isTata()?'Mensagem para Tata':'Mensagem para Maria'
+  message.placeholder='Mensagem para '+shortNames[speaker()]
 }
 function selectFace(value){
   if(!state || !canSelect(value) || value===avatar) return
@@ -317,22 +320,24 @@ function selectFace(value){
   avatar=value
   try { localStorage.setItem('mauricio:face',avatar) } catch {}
   syncAvatar()
-  voice.setTata(isTata())
+  const welcomeCard=$('.welcome')
+  if(welcomeCard) welcomeCard.innerHTML=welcome()
+  voice.setAvatar(speaker())
   showPortrait()
   syncPortrait()
   refreshVoiceOptions()
 }
 function chooseAvatar(){
   if(!state) return
-  const option=(id,description)=>{
+  const option=id=>{
     const selected=id===avatar
     return '<button class="avatar-choice" data-do="select-face" data-face="'+id+'" aria-pressed="'+selected+'">'+
-      '<img src="./'+id+'.webp" alt=""><strong>'+avatarNames[id]+'</strong><small>'+description+'</small>'+
-      (selected?'<span class="avatar-check">'+icon('check')+'</span>':'')+'</button>'
+      '<img src="./'+id+'.webp" alt=""><span><strong>'+avatarNames[id]+'</strong><small>'+(id==='maria'?'Voz de conversa':'Voz '+voiceStyles[id].toLowerCase())+'</small></span>'+
+      '<span class="avatar-check">'+icon(selected?'check':'right')+'</span></button>'
   }
   const personal=server?'<button class="row avatar-personal" data-do="select-face" data-face="personal" aria-pressed="'+(avatar==='personal')+'">'+
     'Meu retrato'+icon(avatar==='personal'?'check':'right')+'</button>':''
-  modal('Escolher avatar','<div id="avatar-choices">'+option('maria','Voz feminina')+option('tata','Voz masculina')+'</div>'+personal)
+  modal('Escolher avatar','<div id="avatar-choices">'+Object.keys(shortNames).map(option).join('')+'</div>'+personal)
 }
 $('#mode').onclick=chooseAvatar
 function replay(entry) {
@@ -350,26 +355,53 @@ function updateVoices() {
 function stopVoice() { voice.stop() }
 function say(r) {
   if (speaking?.id===r.id) return stopVoice()
-  voice.speak(reminderText(r),r.id,r.voice?{profile:r.voice}:{})
+  // Local reminders keep the selected system reader for Maria. Private
+  // calendar messages always use their own on-device neural voice.
+  const system=!server && r.voice==='maria' && voice.mode==='system'
+  voice.speak(reminderText(r),r.id,r.voice && !system?{profile:r.voice}:{})
+}
+function playReply(entry,automatic=false) {
+  // Keep the user's selected device voice for Maria. An earlier speaker can
+  // still be heard in their own voice after the avatar has changed.
+  const profile=entry.profile===reminderVoice(voice)?undefined:entry.profile
+  voice.speak(entry.text,entry.key,{automatic,profile})
 }
 function speakReply(entry) {
   lastReply=entry
-  if (autoSpeak && !document.hidden && state) voice.speak(entry.text,entry.key,{automatic:true})
+  if (autoSpeak && !document.hidden && state) playReply(entry,true)
 }
-function smallTalk(text){
-  const key=text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[?!.,]+/g,'').trim()
-  if (/^quem e (a )?maria (7|sete) saias$/.test(key)) return isTata()?'Maria 7 Saias é a outra assistente. Toque no meu nome para trocar de avatar.':phrases.maria
-  if (/^quem e (o )?(seu )?tata( caveira)?$/.test(key)) return isTata()?tataIntro:'Seu Tata Caveira é o outro assistente. Toque no meu nome para trocar de avatar.'
-  const addressed=key.replace(/^(?:(?:oi|ola) )?(?:maria(?: (?:7|sete) saias)?|(?:seu )?tata(?: caveira)?)(?: |$)/,'')
-    .replace(/ (?:maria(?: (?:7|sete) saias)?|(?:seu )?tata(?: caveira)?)$/,'')
-  if (/^(bom dia|boa tarde|boa noite)( mauricio)?$/.test(addressed)) return addressed.startsWith('bom')?phrases.dia:addressed.startsWith('boa tarde')?phrases.tarde:phrases.noite
-  if (/^(oi|ola)( mauricio)?$/.test(addressed) || !addressed) return greeting
-  if (/^(oi |ola )?(tudo bem|como (vai|voce esta|voce ta))$/.test(addressed)) return phrases.tudo
-  if (/^(quem e voce|se apresente|qual (e )?(o )?seu nome|o que voce (faz|sabe fazer))$/.test(addressed)) return intro()
-  if (/^(fale comigo|fala comigo|voce (me escuta|fala)|teste( de voz| de audio)?)$/.test(addressed)) return isTata()?tataIntro:phrases.testemaria
-  if (/^(obrigado|obrigada|valeu|muito obrigado)$/.test(addressed)) return phrases.obrigado
-  if (/^(que horas sao|que hora e|horas)$/.test(addressed)) return 'Agora são '+clock(new Date())+'.'
-  if (/^(que dia e hoje|qual (e )?a data de hoje)$/.test(addressed)) return 'Hoje é '+format(new Date(),{weekday:'long',day:'numeric',month:'long'})+'.'
+// Strip only a name used to address the assistant. Names inside a task
+// ("me lembre de ligar para o Vovô") stay in the reminder title.
+function addressedRequest(text){
+  const clean=text.normalize('NFC').replace(/\s+/g,' ')
+  const name=clean.match(/^(?:(?:oi|ol[áa])[,!. ]+)?(?:(maria(?: (?:7|sete) saias)?)|((?:seu )?tat[aá](?: caveira)?)|preto[ -]velho|vov[oô])(?:[,:!?. ]+|$)/i)
+  if(!name) return {request:clean,profile:reminderVoice(voice)}
+  const profile=name[1]?(voice.soft?'soft':'maria'):name[2]?'tata':'velho'
+  return {request:clean.slice(name[0].length),profile}
+}
+function smallTalk(text,who){
+  const key=text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[?!.,]+/g,' ').replace(/\s+/g,' ').trim()
+  const about=/^quem e (a )?maria (7|sete) saias$/.test(key)?'maria':
+    /^quem e (o )?(seu )?tata( caveira)?$/.test(key)?'tata':
+    /^quem e (o )?(preto[ -]velho|vovo)$/.test(key)?'velho':null
+  if(about) return about===who?introductions[who]:'Para conhecer '+avatarNames[about]+', toque no meu nome e escolha o avatar.'
+  const words=key.replace(/ (?:maria(?: (?:7|sete) saias)?|(?:seu )?tata(?: caveira)?|preto[ -]velho|vovo)$/,'')
+  const elder=who==='velho'
+  if (elder) {
+    if (/^(sarava|adorei as almas|salve (as almas|os pretos[ -]velhos))$/.test(words)) return 'Adorei as almas! Chegue mais, meu filho. Como vai o seu coração?'
+    if (/^(?:a |sua |a sua )?ben(?:ca|cao)$/.test(words)) return 'Que o seu caminho seja de paz, meu filho. Como você está?'
+    if (/^(?:(?:(?:me )?(?:da|de)|quero|pode me dar) )?um conselho(?: por favor)?$/.test(words)) return 'Meu filho, quando tudo pede pressa, pare um instante. Escolha uma coisa que você pode fazer agora. O que ficou pesando na sua cabeça?'
+    if (words==='boa tarde') return 'Boa tarde, meu filho. Como foi o seu dia até aqui?'
+    if (words==='boa noite') return 'Boa noite, meu filho. Quer deixar algo anotado para amanhã?'
+  }
+  if (/^(bom dia|boa tarde|boa noite)( mauricio)?$/.test(words)) return words.startsWith('bom')?phrases.dia:words.startsWith('boa tarde')?phrases.tarde:phrases.noite
+  if (/^(oi|ola)( mauricio)?$/.test(words) || !words) return elder?velhoGreeting:greeting
+  if (/^(oi |ola )?(tudo bem|como (vai|voce esta|voce ta))$/.test(words)) return elder?'Vou bem, meu filho. E você, como está?':phrases.tudo
+  if (/^(quem e voce|se apresente|qual (e )?(o )?seu nome|o que voce (faz|sabe fazer))$/.test(words)) return introductions[who]
+  if (/^(fale comigo|fala comigo|voce (me escuta|fala)|teste( de voz| de audio)?)$/.test(words)) return who==='maria'?phrases.testemaria:introductions[who]
+  if (/^(obrigado|obrigada|valeu|muito obrigado)$/.test(words)) return elder?'De nada, meu filho. Vá com calma.':phrases.obrigado
+  if (/^(que horas sao|que hora e|horas)$/.test(words)) return 'Agora são '+clock(new Date())+'.'
+  if (/^(que dia e hoje|qual (e )?a data de hoje)$/.test(words)) return 'Hoje é '+format(new Date(),{weekday:'long',day:'numeric',month:'long'})+'.'
 }
 function calendarAction(r,label) {
   const id=esc(r.id)
@@ -378,7 +410,7 @@ function calendarAction(r,label) {
   return '<button class="inline add-event" data-do="export" data-id="'+id+'">'+inner+'</button>'
 }
 function noticeAt(r) {
-  return r.noticeAt ?? (Date.parse(r.due)-(r.voice?900000:0))
+  return r.noticeAt ?? (Date.parse(r.due)-(privateApp && r.voice?900000:0))
 }
 function deliveryStatus(r) {
   if (r.calendar==='unknown') return 'Salvo no app. O Google ainda não confirmou o evento.'
@@ -406,7 +438,7 @@ function reminder(r,due,at) {
   const voiceNote=due && r.voice
   const text = voiceNote ? 'Mensagem de voz' : due ? 'Hora do seu lembrete' : 'Lembrete salvo'
   const delivery = future ? deliveryStatus(r) : ({failed:'O envio do aviso falhou.',missed:'Sem envio do aviso.'})[r.state]
-  const author = r.voice ? '<span class="author">'+avatarNames[r.voice==='tata'?'tata':'maria']+'</span>' : ''
+  const author = r.voice ? '<span class="author">'+avatarNames[speaker(r.voice)]+'</span>' : ''
   return '<article class="bubble reminder'+(due?' due':'')+(active?' focus':'')+'" data-reminder="'+esc(r.id)+'">'+
     '<div class="eyebrow">'+icon(due?'bell':'clock')+text+'</div>'+author+
     '<button class="item" data-do="details" data-id="'+esc(r.id)+'"><span><strong>'+esc(r.title)+'</strong><small>'+when(r.due)+'</small></span>'+icon('more')+'</button>'+
@@ -423,6 +455,12 @@ function divideDay(value) {
   const same = date.toDateString()===new Date().toDateString()
   return '<div class="day">'+(same?'Hoje':format(date,{day:'numeric',month:'long',year:'numeric'}))+'</div>'
 }
+function welcome() {
+  const elder=avatar==='velho'
+  return '<h2>'+(elder?'Ô, meu filho':'Oi, Mauricio')+'<span>.</span></h2><p>'+
+    (elder?'O que vamos lembrar hoje?':'O que você quer lembrar?')+
+    '</p><button class="example" data-do="example">'+icon('clock')+'<span>Me lembre de beber água em 30 minutos</span></button>'
+}
 // The reminder store doubles as a durable inbox. Only transient chat text lives in memory.
 function thread() {
   const now=Date.now()
@@ -436,7 +474,7 @@ function thread() {
   entries.sort((a,b)=>a.at-b.at)
   let html='',lastDay=''
   if (!entries.length) {
-    html='<article class="welcome"><h2>Oi, Mauricio<span>.</span></h2><p>O que você quer lembrar?</p><button class="example" data-do="example">'+icon('clock')+'<span>Me lembre de beber água em 30 minutos</span></button></article>'
+    html='<article class="welcome">'+welcome()+'</article>'
   }
   for(const entry of entries) {
     const day = new Date(entry.at).toDateString()
@@ -458,7 +496,7 @@ function render(scroll=true) {
   const top = main.scrollTop
   stage.hidden=$('#footer').hidden = $('#tools').hidden = false
   syncAvatar()
-  if(voice.tata!==isTata()) voice.setTata(isTata())
+  if(voice.avatar!==speaker()) voice.setAvatar(speaker())
   showPortrait()
   voice.check()
   refreshVoiceOffer()
@@ -472,10 +510,10 @@ function render(scroll=true) {
   else main.scrollTop = $('.welcome')?0:scroll ? main.scrollHeight : top
   focusId=null
 }
-function showSchedule() {
+function showSchedule(profile) {
   dialog.close()
   const items = current()
-  answer(items.length?'Seus próximos lembretes.':'Você não tem lembretes agendados.')
+  answer(items.length?'Seus próximos lembretes.':'Você não tem lembretes agendados.',profile)
   for (const item of items) {
     log=log.filter(l=>l.id!==item.id)
     log.push({id:item.id,at:Date.now()})
@@ -496,6 +534,7 @@ function edit(proposal={}) {
   const profile=proposal.voice||reminderVoice(voice)
   modal('Novo lembrete','<form id="create" data-profile="'+profile+'"><label for="title">Lembrar de</label><input maxlength="200" id="title" value="'+esc(title)+'" required placeholder="Ex. Ligar para o dentista">'+
     '<label for="due">Data e hora</label><input required type="datetime-local" id="due" value="'+inputTime(planned)+'"><small>'+esc(zone.replaceAll('_',' '))+'</small>'+
+    (privateApp || !server?'<small>Voz '+voiceLabel(speaker(profile))+'</small>':'')+
     '<div class="card"><h3>'+(linked()?'Calendário e voz':autoAlerts()?'Notificação do app':'Aviso pelo Calendário')+'</h3><p class="hint">'+
     (linked()?'Salvo também no Google Agenda. '+(applePush()?'O aviso de voz é programado para 15 minutos antes ou assim que você salvar, se faltar menos tempo.':'Ative os avisos do app neste iPhone.'):autoAlerts()?'O servidor enviará o aviso no horário escolhido.':'Depois de salvar, adicione o evento ao Calendário e confira o alerta para ser avisado com o app fechado.')+'</p></div>'+
     '<div class="actions"><button class="secondary" type="button" data-do="close">Cancelar</button><button class="primary">Salvar lembrete</button></div></form>')
@@ -524,7 +563,7 @@ function exportEvent(r) {
 }
 
 function voiceOptions(){
-  if(isTata()) return '<option value="neural">Seu Tata Caveira · Grave</option>'
+  if(fixedVoice()) return '<option value="neural">'+avatarNames[avatar]+' · '+voiceStyles[avatar]+'</option>'
   const maria='<option value="neural">Maria 7 Saias · Conversa</option>'+
     (voice.install.phase==='ready' || voice.soft?'<option value="soft">Maria 7 Saias · Suave</option>':'')
   const natural=voice.voices().map(v=>'<option value="speaker:'+esc(v.id)+'">'+esc(v.name)+' · '+esc(v.lang)+(v.local?'':' · online')+'</option>').join('')
@@ -541,7 +580,7 @@ function refreshComparison(busy){
   const native=voice.comparisonVoice
   const softReady=voice.install.phase==='ready'
   const compare=$('#voice-compare')
-  compare.hidden=busy || isTata()
+  compare.hidden=busy || fixedVoice()
   const hint=$('#voice-tip')
   hint.hidden=busy || softReady || voice.install.phase==='checking'
   hint.textContent=!voice.canNeural?'Este navegador só reproduz as amostras.':
@@ -576,10 +615,11 @@ function refreshVoiceOptions(){
   const downloading=phase==='downloading'
   if(!downloading || !field.length) field.innerHTML=voiceOptions()
   field.value=neural?(voice.soft?'soft':'neural'):'speaker:'+voice.voiceId
-  field.hidden=isTata()
-  $('#voice-title').textContent=isTata()?'Voz do Tata':'Voz de Maria'
-  $('#tata-sample').hidden=!isTata()
-  field.disabled=removing || downloading || isTata()
+  field.hidden=fixedVoice()
+  $('#voice-title').textContent='Voz '+voiceLabel(speaker())
+  $('#tata-sample').hidden=avatar!=='tata'
+  $('#velho-sample').hidden=avatar!=='velho'
+  field.disabled=removing || downloading || fixedVoice()
   refreshComparison(field.disabled)
   $('#voice-progress').hidden=!downloading
   $('#voice-progress').value=progress
@@ -613,7 +653,7 @@ function audioHint(){
 voice.onVoicesChanged(refreshVoiceOptions)
 dialog.addEventListener('change',event=>{
   if (event.target.id==='face-mode') return selectFace(event.target.value)
-  if (event.target.id!=='audio-mode' || isTata()) return
+  if (event.target.id!=='audio-mode' || fixedVoice()) return
   const value=event.target.value
   voice.setVoice(value.startsWith('speaker:')?value.slice(8):'',{soft:value==='soft'})
   refreshVoiceOptions()
@@ -633,7 +673,7 @@ function settings() {
   const audioPrefs = '<div class="group"><h3>Aparência</h3>'+
     '<select class="field" id="face-mode" aria-label="Escolher avatar">'+options+'</select></div>'+
     '<div class="group"><h3 id="voice-title"></h3>'+
-    '<button id="tata-sample" hidden class="sample inline" data-do="preview-tata"><span class="play"></span>Seu Tata Caveira · Grave</button>'+
+    ['tata','velho'].map(id=>'<button id="'+id+'-sample" hidden class="sample inline" data-do="preview-'+id+'"><span class="play"></span>'+avatarNames[id]+' · '+voiceStyles[id]+'</button>').join('')+
     '<select id="audio-mode" class="field" aria-label="Voz das respostas"></select>'+
     '<details hidden id="voice-compare"><summary>Comparar vozes</summary>'+
     '<p class="hint">“'+esc(phrases.dia.replace('Mauricio','Maurício'))+'”</p>'+
@@ -700,8 +740,8 @@ function reset() {
   sizeInput()
   render()
 }
-function answer(text) {
-  const reply={text,key:'reply-'+(++sequence),at:Date.now()}
+function answer(text,profile=reminderVoice(voice)) {
+  const reply={text,profile,key:'reply-'+(++sequence),at:Date.now()}
   log.push(reply)
   speakReply(reply)
 }
@@ -717,46 +757,45 @@ async function send() {
   log.push({mine:true,text,at:Date.now()})
   busy = true
   render()
+  const {request,profile}=addressedRequest(text)
+  const who=speaker(profile)
   try {
-    const request=text.replace(/^(?:maria(?: (?:7|sete) saias)?|(?:seu )?tat[aá](?: caveira)?)[,:! ]+\s*/i,'') || text
     let intent = parseLocal(request)
-    const addressed=/^(?:seu )?tat[aá](?: caveira)?[,:! ]/i.test(text)?'tata':
-      /^maria(?: (?:7|sete) saias)?[,:! ]/i.test(text)?(voice.soft?'soft':'maria'):reminderVoice(voice)
     // Only a locally parsed, unambiguous command can initiate a calendar write without a second tap.
     const direct=explicitReminder(request,intent)
-    const casual = !intent && smallTalk(text)
+    const casual = !intent && smallTalk(request,who)
     if (casual) intent={type:'reply',text:casual}
     if (!intent && /^(?:ver |mostrar |consultar |buscar |ler |abrir )?(?:meus |os )?(?:e-?mails?|gmail)(?: não lidos)?[?!.]*$/i.test(request)) {
       intent = {type:'email',query:/não lidos/i.test(text)?'is:unread':'in:inbox'}
     }
     if (!casual && (!intent || intent.type==='reply') && state.ai) {
       if (autoSpeak) voice.unlock()
-      intent = await api('plan',{message:text,history:history.slice(-8),timeZone:zone,...(isTata()?{avatar:'tata'}:{})})
+      intent = await api('plan',{message:text,history:history.slice(-8),timeZone:zone,...(who==='maria'?{}:{avatar:who})})
       if (context!==generation || !state) return
       history.push({role:'user',content:text})
       if (intent.type==='reply') history.push({role:'assistant',content:intent.text})
       history = history.slice(-8)
     }
     if (!intent) {
-      answer(phrases.ajuda)
-    } else if (intent.type === 'reply') answer(intent.text)
+      answer(phrases.ajuda,profile)
+    } else if (intent.type === 'reply') answer(intent.text,profile)
     else if (intent.type === 'list') {
-      showSchedule()
+      showSchedule(profile)
     } else if (intent.type === 'reminder') {
-      if (direct && privateApp && state.agenda?.available) return await saveReminder(intent.title,intent.due,addressed)
+      if (direct && privateApp && state.agenda?.available) return await saveReminder(intent.title,intent.due,profile)
       const day=format(intent.due,{weekday:'long',day:'numeric',month:'long'})
       const hour=clock(intent.due)
-      answer('Posso te lembrar de '+intent.title+'? Confira o horário de '+day+', às '+hour+', e confirme para salvar.')
-      edit({...intent,voice:addressed})
+      answer('Posso te lembrar de '+intent.title+'? Confira o horário de '+day+', às '+hour+', e confirme para salvar.',profile)
+      edit({...intent,voice:profile})
     } else if (intent.type === 'email') {
-      answer(state.gmail.connected?'Confirme a busca para eu consultar o Gmail.':'Primeiro, conecte o Gmail para consultar suas mensagens.')
+      answer(state.gmail.connected?'Confirme a busca para eu consultar o Gmail.':'Primeiro, conecte o Gmail para consultar suas mensagens.',profile)
       showEmail(intent.query)
     }
-  } catch (err) { if (state && context===generation) answer(err.message) }
+  } catch (err) { if (state && context===generation) answer(err.message,profile) }
   finally { busy = false; render() }
 }
 async function saveReminder(title,due,profile){
-  const r={id:crypto.randomUUID(),title,due,...(privateApp?{voice:profile,...bridgeOptions()}:{})}
+  const r={id:crypto.randomUUID(),title,due,...(privateApp || !server?{voice:profile,...bridgeOptions()}:{})}
   stopVoice()
   if(server && autoSpeak)voice.unlock()
   if(server)await action('reminders',r)
@@ -771,7 +810,7 @@ async function saveReminder(title,due,profile){
     linked()?'Salvei no aplicativo. Confira a sincronização com o Google.':
     state.agenda?.available?'Salvei no aplicativo. Para receber avisos, conecte o Google Agenda.':
     autoAlerts()?'Pronto, lembrete salvo.':'Pronto, lembrete salvo. Para receber o aviso, adicione ao Calendário.'
-  speakReply({text,key:'saved-'+r.id})
+  speakReply({text,profile,key:'saved-'+r.id})
   render()
 }
 async function copyAgenda() {
@@ -851,8 +890,9 @@ async function submit(form) {
       // request, including replay, contains just this neutral status.
       const text=data.messages.length?'Encontrei estas mensagens.':'Não encontrei mensagens com esse filtro.'
       const key='reply-'+(++sequence)
-      log.push({text,key,mail:data.messages,at:Date.now()})
-      speakReply({text,key})
+      const profile=reminderVoice(voice)
+      log.push({text,key,profile,mail:data.messages,at:Date.now()})
+      speakReply({text,key,profile})
       return render()
     }
   }
@@ -901,13 +941,14 @@ async function click(button) {
     case 'cancel-voice': return voice.cancelInstall(true)
     case 'remove-voice':
       stopVoice()
-      return modal('Remover a voz neural?', '<p>Vou apagar só os arquivos da voz neural deste aparelho. As vozes dos dois avatares usam os mesmos arquivos. Seus lembretes e as falas prontas continuam disponíveis.</p>'+
+      return modal('Remover a voz neural?', '<p>Vou apagar só os arquivos da voz neural deste aparelho. Os três avatares usam os mesmos arquivos. Seus lembretes e as falas prontas continuam disponíveis.</p>'+
         '<div class="actions"><button class="secondary" data-do="settings">Voltar</button><button class="inline warn" data-do="confirm-remove-voice">Remover</button></div>')
     case 'confirm-remove-voice':
       hideVoiceOffer()
       voice.removeVoice()
       return settings()
     case 'preview-tata':
+    case 'preview-velho':
     case 'preview-maria':
     case 'preview-soft':
     case 'preview-native':
@@ -921,7 +962,7 @@ async function click(button) {
       if (speaking?.id===testId) return stopVoice()
       $('#audio-hint').textContent=audioHint()
       const sample=voice.mode==='neural' && voice.install.phase==='ready'?$('#voice-sample').value.trim():''
-      return voice.speak(sample||(isTata()?tataIntro:phrases.testemaria),testId,{test:true})
+      return voice.speak(sample||(fixedVoice()?intro():phrases.testemaria),testId,{test:true})
     }
     case 'close': return dialog.close()
     case 'new': return edit()
@@ -931,7 +972,7 @@ async function click(button) {
       const row=log.find(l=>l.key===button.dataset.key)
       if (row && !row.mine) {
         if (speaking?.id===row.key) stopVoice()
-        else voice.speak(row.text,row.key)
+        else playReply(row)
       }
       return
     }
