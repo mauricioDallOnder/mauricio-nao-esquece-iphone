@@ -6,9 +6,9 @@
 
 Toque no nome no alto da conversa e escolha **Maria 7 Saias**, **Seu Tatá Caveira** ou **Preto Velho**. Toque no rosto para ouvir a apresentação. A troca preserva as mensagens, os lembretes e as preferências de voz da Maria.
 
-- **Preto Velho** usa camisa branca, guia de contas e cachimbo de madeira. Ele fala baixo, com voz de senhor, grave e serena. Faz pausas para respirar entre as frases. Experimente “Bom dia, Vovô”, “A bênção” ou “Vovô, me dê um conselho sobre paciência”.
+- **Preto Velho** usa camisa branca, guia de contas e cachimbo de madeira. Ele fala baixo, com voz de senhor, grave e serena. Entre uma frase e outra, ele respira por cerca de quatro décimos de segundo. Experimente “Bom dia, Vovô”, “A bênção” ou “Vovô, me dê um conselho sobre paciência”.
 - **Seu Tatá Caveira** fala com voz grave e firme. No fim da fala, ele solta uma gargalhada grave e seca de 1,25 segundo. Os quatro sons vão perdendo força. A sílaba forte do nome é a última, “tá”. O app também reconhece “Tata” escrito sem acento.
-- **Maria 7 Saias** oferece os perfis **Conversa** e **Suave**.
+- **Maria 7 Saias** recebe você com uma voz alegre e uma gargalhada aberta. Nos conselhos, a voz fica mais grave e firme. Os lembretes e os conselhos ficam sem risada. Experimente “Maria, me dê um conselho” e “Maria, solta uma gargalhada”. Em **Conversa**, os dois pedidos funcionam mesmo sem baixar a voz.
 
 A apresentação e as saudações “Oi” e “Bom dia” já vêm com o app. Para ouvir outra frase, abra **⋯**, escolha a seção de voz do avatar e use **Frase de teste**. Os lembretes guardam a voz de quem recebeu o pedido, mesmo se você trocar de avatar depois.
 
@@ -26,7 +26,7 @@ As duas vozes destacam as sílabas tônicas do português brasileiro e variam a 
 
 | Opção | Como funciona |
 | --- | --- |
-| **Maria · Conversa** | É a voz da apresentação. As 23 falas prontas foram regravadas com a nova entonação. Para ler textos novos, instale a voz no aparelho. |
+| **Maria · Conversa** | É a voz da apresentação. As 24 falas prontas foram regravadas com a nova entonação. Para ler textos novos, instale a voz no aparelho. |
 | **Maria · Suave** | Tem um timbre mais grave e um ritmo mais calmo. Você pode ouvir a amostra antes de instalar. Depois da instalação, o app gera todas as respostas com essa voz se você a escolher, inclusive a apresentação. |
 | **Voz do aparelho** | Só aparece na comparação se o navegador oferecer uma voz local em português do Brasil. Você verá o nome dela na lista. |
 
@@ -44,7 +44,7 @@ Depois da instalação, a síntese funciona sem internet. A primeira frase pode 
 
 Se a voz não iniciar, o app pode pausar a animação 3D para liberar memória e tentar mais uma vez. Se o aviso continuar, toque em **Tentar com** e no nome indicado. Com a Maria, quando houver uma voz local em português disponível, **Voz do iPhone só desta vez** lê apenas aquela resposta. A voz escolhida para as próximas mensagens permanece a mesma.
 
-Se o navegador apagar dados ou houver arquivos danificados, o download pode ser maior que o estimado. Para liberar espaço, toque em **Remover voz baixada** e confirme. Isso remove o modelo compartilhado pelos três avatares. Seus lembretes, as 23 falas prontas de **Conversa** e as gravações do Seu Tatá e do Preto Velho continuam disponíveis.
+Se o navegador apagar dados ou houver arquivos danificados, o download pode ser maior que o estimado. Para liberar espaço, toque em **Remover voz baixada** e confirme. Isso remove o modelo compartilhado pelos três avatares. Seus lembretes, as 24 falas prontas de **Conversa** e as gravações do Seu Tatá e do Preto Velho continuam disponíveis.
 
 ## Crie um lembrete
 
@@ -69,6 +69,6 @@ Maria traz uma rosa vermelha nos cabelos pretos, brincos dourados, colares de co
 
 O app gera os cabelos e os adornos da Maria em 3D por código. A textura da parte frontal do rosto foi criada com o ImageGen e acompanha os movimentos da malha facial. A malha da cabeça foi adaptada de recursos do MakeHuman distribuídos em `ara3d-data@1.3.1` sob [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-As 23 falas de **Conversa**, a amostra de **Suave**, as gravações do Seu Tatá e do Preto Velho e as respostas produzidas no aparelho usam o [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). **Conversa** combina os estilos `pf_dora` e `af_heart`. **Suave** combina `pf_dora` e `af_nova`. A voz do Seu Tatá combina `pm_santa`, `bm_lewis` e `am_onyx`. A do Preto Velho combina `pm_santa`, `am_santa` e `bm_lewis`. O eSpeak NG (GPLv3) identifica os fonemas dos novos textos e o Kokoro gera o áudio com ONNX Runtime Web 1.18.0 (MIT).
+As 24 falas de **Conversa**, a amostra de **Suave**, as gravações do Seu Tatá e do Preto Velho e as respostas produzidas no aparelho usam o [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). **Conversa** combina os estilos `pf_dora`, `af_heart` e `bf_emma`. **Suave** combina `pf_dora` e `af_nova`. A voz do Seu Tatá combina `pm_santa`, `bm_lewis` e `am_onyx`. A do Preto Velho combina `pm_santa`, `am_santa` e `bm_lewis`. O eSpeak NG (GPLv3) identifica os fonemas dos novos textos e o Kokoro gera o áudio com ONNX Runtime Web 1.18.0 (MIT).
 
 A instalação baixa os arquivos do jsDelivr ou unpkg e verifica os hashes SHA-256. A síntese neural não envia suas mensagens nem o áudio a esses serviços. Consulte os créditos, as licenças e as referências ao código-fonte em [neural-worker.js](neural-worker.js) (GPLv3).

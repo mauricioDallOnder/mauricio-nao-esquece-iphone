@@ -1,4 +1,6 @@
 // The text and source are fixed here. No chat content enters media URLs.
+export const mariaAdvice = 'Não diga sim só pra agradar. Se você precisa de tempo, peça. Depois, dê sua resposta.'
+export const mariaLaugh = 'Gargalhada de Maria 7 Saias'
 export const phrases = Object.freeze({
   "oi": "Oi, Mauricio! O que você quer lembrar?",
   "tudo": "Tudo bem por aqui, Mauricio! Como posso te ajudar hoje?",
@@ -15,7 +17,8 @@ export const phrases = Object.freeze({
   "dia": "Bom dia, Mauricio! O que temos para hoje?",
   "tarde": "Boa tarde, Mauricio! Como posso te ajudar?",
   "lembrete": "Confira o dia e a hora. Se estiver tudo certo, toque em salvar lembrete.",
-  "maria": "Eu sou a Maria 7 Saias, sua assistente. Posso te ajudar a organizar seus compromissos e ler seus lembretes em voz alta.",
+  "maria": "Eu sou a Maria 7 Saias. Que bom te ver, Maurício! Vamos pôr essa agenda em ordem?",
+  "maria-conselho": mariaAdvice,
   "testemaria": "Oi, Mauricio! Aqui é a Maria 7 Saias. Está me ouvindo bem?",
   "falta1": "Confira a data e o horário. Use, por exemplo, “me lembre de ligar amanhã às 14h30”.",
   "falta2": "Esse horário já passou. Para quando devo agendar?",
@@ -27,6 +30,16 @@ export const phrases = Object.freeze({
 export const clips = Object.freeze(Object.fromEntries(
   Object.entries(phrases).map(([name,text])=>[text,'./'+name+'.mp3'])
 ))
+
+// Only familiar, upbeat lines have a laugh. A reminder or an open-ended
+// answer can never acquire one from a keyword inside the user's text.
+const greetings = new Set([phrases.oi,phrases.maria,phrases.dia,phrases.tarde,phrases.noite,phrases.tudo])
+export function mariaDelivery(text,firm){
+  if (firm || text===mariaAdvice) return {mood:'firm',laugh:false}
+  if (greetings.has(text)) return {mood:'warm',laugh:true}
+  if (text===phrases.obrigado || text===phrases.testemaria) return {mood:'warm',laugh:false}
+  return {mood:'normal',laugh:false}
+}
 
 export const tataIntro = 'Eu sou o Seu Tatá Caveira. Estou aqui, Maurício. O que quer lembrar?'
 export const tataClips = Object.freeze({
@@ -65,4 +78,37 @@ export function velhoReply(words){
   if (subject==='paciencia' || words.includes('outro conselho')) return 'Quem planta uma semente não fica cavando a terra pra ver se ela brotou. Cuide da terra. Dê tempo ao tempo.'
   const listener=subject==='minha filha'?'Minha fia':'Meu fio'
   return listener+', até um nó apertado se solta devagar. Pegue uma ponta de cada vez. Comece pelo que tá ao seu alcance hoje.'
+}
+
+// These are complete conversational requests, never fragments of a task.
+// The client runs the calendar parser first and folds accents in smallTalk.
+export function mariaReply(words){
+  const request=words.replace(/^por favor /,'').replace(/ por favor$/,'')
+  const laugh=request.replace(/ (?:pra|para) mim$/,'')
+  if (/^(?:(?:me )?(?:da|de|solta|solte)|pode (?:dar|soltar)) (?:uma|a sua|aquela) (?:risada|gargalhada)$/.test(laugh) ||
+      /^(?:quero ouvir|mostra|mostre) (?:a )?sua (?:risada|gargalhada)$/.test(laugh) ||
+      /^gargalh[ae]$/.test(laugh)) return mariaLaugh
+  if (/^(?:eu )?(?:errei|fiz besteira|magoei alguem)$/.test(request)) return 'Assuma o que fez. Peça desculpa sem se justificar e pergunte como pode reparar o erro.'
+  const anger='Se a raiva ainda está forte, espere antes de responder. Depois, diga com clareza o que te incomodou.'
+  if (/^(?:eu )?(?:to|estou) (?:com raiva|brav[oa]|irritad[oa])$/.test(request)) return anger
+  const topic=request.replace(/^(?:(?:me )?(?:da|de)|quero|pode me dar|preciso de) /,'').replace('amor-proprio','amor proprio')
+  const advice=topic.match(/^(?:(?:(?:um|outro) )?conselho|me aconselh[ae])(?: (?:sobre|de|pra|para) (?:o |a )?(limites|amor|amor proprio|paciencia|raiva|hoje))?$/)
+  if (!advice) return
+  switch (advice[1]){
+    case 'raiva': return anger
+    case 'limites': return 'Se você não quer, diga que não. Você pode ser gentil e manter sua decisão.'
+    case 'amor': return 'Preste atenção no que a pessoa faz. As atitudes combinam com o que ela promete?'
+    case 'amor proprio': return 'Pense no que você diria a um amigo na mesma situação. Fale assim com você também.'
+    case 'paciencia': return 'Você pode esperar e ainda assim pedir uma resposta. Combine um prazo e respeite o seu tempo.'
+    default: return request.includes('outro conselho')?'Antes de aceitar mais um compromisso, olhe a sua agenda. Seu descanso também conta.':mariaAdvice
+  }
+}
+
+// The tone also applies to open-ended advice requests answered by the server.
+// Keep this choice with the reply, so replay does not rely on the current chat.
+export function mariaFirm(request){
+  const words=request.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/\s+/g,' ')
+  return /\b(?:conselhos?|aconselh(?:a|ar|e|aria)|orientacao|sem rodeios|fal[ae] serio|seja sincera|seja direta)\b/.test(words) ||
+    /\b(?:o que (?:eu )?(?:faco|devo fazer)|como (?:eu )?(?:lido|devo agir)|errei|fiz besteira|magoei)\b/.test(words) ||
+    /\b(?:com raiva|brav[oa]|irritad[oa]|triste|angustiad[oa]|preocupad[oa]|desabafar)\b/.test(words)
 }

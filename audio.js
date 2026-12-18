@@ -1,6 +1,7 @@
+import { phrases, mariaDelivery, mariaLaugh } from './phrases.js'
 import { createVoice } from './voice.js'
 
-export const greeting = 'Oi, Mauricio! O que você quer lembrar?'
+export const greeting = phrases.oi
 const failed = 'Não consegui tocar o áudio. Toque na mensagem para tentar de novo.'
 const blocked = 'Toque de novo em reproduzir para ouvir a mensagem.'
 
@@ -162,14 +163,14 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     recovery=null
     onRecovery()
   }
-  function report({text,id,test,profile},message){
-    recovery={text,id,test,profile,message}
+  function report({text,id,test,profile,firm},message){
+    recovery={text,id,test,profile,firm,message}
     onRecovery()
     onError(message,{recoverable:true})
   }
   function retry(){
     if(!recovery) return
-    const {text,id,test,profile}=recovery
+    const {text,id,test,profile,firm}=recovery
     if(active?.blocked && active.id===id) {
       // The first streamed part is already available. The tap must play it
       // synchronously, without waiting for another inference or worker.
@@ -179,10 +180,10 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       emit(active,'starting')
       return nextPart(active)
     }
-    speak(text,id,{test,profile})
+    speak(text,id,{test,profile,firm})
   }
   function localOnce(){
-    if(avatar!=='maria' || !recovery || recovery.profile) return
+    if(avatar!=='maria' || !recovery || recovery.profile || recovery.text===mariaLaugh) return
     const {text,id}=recovery
     stop()
     session()
@@ -248,9 +249,9 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       rememberFiles(true)
       status('ready',1)
       if(queued && !host.document?.hidden){
-        const {text,id,profile,test}=queued
+        const {text,id,profile,test,firm}=queued
         queued=null
-        playMedia(text,id,{generate:true,profile,test})
+        playMedia(text,id,{generate:true,profile,test,firm})
       } else queued=null
     }
     neural.run(download?{prepare:true}:{status:true},{
@@ -367,27 +368,27 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     if (install.phase!=='removing') neural.cancel()
     primed=false
   }
-  // The laugh belongs to Tatá's voice, even when replaying his message
+  // Select the laugh by the actual speaker, even when replaying a message
   // from another avatar. Wait for the entire reply, including streamed parts.
   function completeSpeech(job){
-    if (!job.withLaugh) return finish(job)
+    if (!job.ending) return finish(job)
     release()
-    job.withLaugh=false
-    job.clipName='tata-riso'
+    job.clipName=job.ending
+    job.ending=null
     job.track=undefined
     job.index=job.text.length
-    play(job,new URL('./tata-riso.mp3',import.meta.url).href)
+    play(job,new URL('./'+job.clipName+'.mp3',import.meta.url).href)
   }
   function play(job,clip) {
     if (job!==active) return
-    const laughing=job.clipName==='tata-riso'
+    const laughing=job.clipName==='tata-riso' || job.clipName==='maria-riso'
     job.started=false
     job.playing=true
     host.clearTimeout(job.timer)
     const reject=err=>{
       if (active!==job) return
       // If the optional ending is unavailable, the message was still heard.
-      if (laughing) return finish(job)
+      if (laughing && job.text!==mariaLaugh) return finish(job)
       primed=false
       if(err?.name==='NotAllowedError' && job.pending && job.parts) {
         host.clearTimeout(job.timer)
@@ -445,14 +446,18 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     play(job,part.clip)
   }
   function recording(text,speaker=avatar){
+    if((speaker==='maria'||speaker==='soft') && text===mariaLaugh)return './maria-riso.mp3'
     if(speaker==='soft') return
     const library=speaker==='velho'?velhoClips:speaker==='tata'?tataClips:clips
     if(Object.hasOwn(library,text)) return library[text]
     if(speaker==='maria' && text===greeting) return './oi.mp3'
   }
-  function playMedia(text,id,{test=false,generate=false,preview=false,softSample=false,profile}={}) {
+  function playMedia(text,id,{test=false,generate=false,preview=false,softSample=false,profile,firm=false}={}) {
     const speaker=profile || selectedProfile()
-    const job=active={id,text,test,preview,profile,index:0,withLaugh:speaker==='tata'}
+    const maria=speaker==='maria' || speaker==='soft'
+    const {mood,laugh}=maria?mariaDelivery(text,firm):{}
+    const ending=speaker==='tata'?'tata-riso':laugh?'maria-riso':null
+    const job=active={id,text,test,preview,profile,firm,index:0,ending}
     emit(job,'starting')
     if (!available()) return finish(job,failed)
     if (!generate) {
@@ -463,7 +468,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       return play(job,new URL(path,import.meta.url).href)
     }
     job.cursor=0
-    if (last?.text===text && last.speaker===speaker) {
+    if (last?.text===text && last.speaker===speaker && last.mood===mood) {
       job.parts=last.parts
       return nextPart(job)
     }
@@ -486,7 +491,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       finish(job)
       if(code==='missing' || code==='integrity' || code==='runtime-update') {
         // Lost or damaged cache requires a fresh, explicit download.
-        if(!test) queued={text,id,profile}
+        if(!test) queued={text,id,profile,firm}
         status('missing',0,workerError(code,speaker))
         onNeedVoice(true)
       } else report(job,workerError(code,speaker))
@@ -500,7 +505,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       if(!more){
         job.pending=false
         // Cache only complete replies, in memory, for immediate replay.
-        last={text,speaker,parts:job.parts}
+        last={text,speaker,mood,parts:job.parts}
       }
       nextPart(job)
     }
@@ -509,6 +514,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       if(speaker==='tata') request.tata=true
       else if(speaker==='velho') request.velho=true
       else if(speaker==='soft') request.soft=true
+      if(maria && mood!=='normal')request.mood=mood
       if(job.relaxed) request.lowMemory=true
       neural.run(request,{
         fail,
@@ -522,22 +528,22 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     }
     generateAudio()
   }
-  function speak(text,id,{test=false,automatic=false,profile}={}) {
+  function speak(text,id,{test=false,automatic=false,profile,firm=false}={}) {
     stop()
     if (typeof text!=='string' || !text.trim()) return
     session()
     if(profile===undefined){
-      if(systemId()) return synth.speak(text,id,voiceId,{exact:true,localOnly})
+      if(systemId() && text!==mariaLaugh) return synth.speak(text,id,voiceId,{exact:true,localOnly})
     } else if(profile!=='tata' && profile!=='velho' && profile!=='soft') profile='maria'
     // Replaying a different avatar's reply keeps its own recordings, even
     // when Maria has a device voice selected or the neural model is absent.
-    if(recording(text,profile || selectedProfile()) && !(test && install.phase==='ready'))
-      return playMedia(text,id,{test,profile})
-    if(!canNeural) return report({text,id,test,profile},workerError('unsupported',profile))
-    if(install.phase==='ready') return playMedia(text,id,{test,generate:true,profile})
+    if(recording(text,profile || selectedProfile()) && (text===mariaLaugh || !(test && install.phase==='ready')))
+      return playMedia(text,id,{test,profile,firm})
+    if(!canNeural) return report({text,id,test,profile,firm},workerError('unsupported',profile))
+    if(install.phase==='ready') return playMedia(text,id,{test,generate:true,profile,firm})
     if(install.phase==='removing') return
     // During setup, keep just the latest requested reply, in memory.
-    queued={text,id,profile,test}
+    queued={text,id,profile,test,firm}
     prime()
     check()
     onNeedVoice(!automatic)
@@ -582,7 +588,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     get hasFiles(){return hasFiles},removeVoice,
     get recovery(){return recovery?.message},
     get pendingProfile(){return recovery?.profile || queued?.profile},
-    get localAvailable(){return avatar==='maria' && !recovery?.profile && synth.available() && synth.voices().some(v=>v.local)},
+    get localAvailable(){return avatar==='maria' && !recovery?.profile && recovery?.text!==mariaLaugh && synth.available() && synth.voices().some(v=>v.local)},
     retry,localOnce
   }
 }

@@ -1,6 +1,6 @@
 import { agendaRow, openAgenda } from './agenda-ui.js'
 import { createPlayback, greeting, reminderVoice, reminderText } from './audio.js'
-import { clips, phrases, tataClips, tataIntro, velhoClips, velhoGreeting, velhoIntro, velhoMorning, velhoReply } from './phrases.js'
+import { clips, phrases, mariaReply, mariaFirm, tataClips, tataIntro, velhoClips, velhoGreeting, velhoIntro, velhoMorning, velhoReply } from './phrases.js'
 import { parseLocal, makeICS, explicitReminder } from './local.js'
 import { $, icon, esc, format, when, inputTime, dialog, modal, tell } from './ui.js'
 
@@ -364,7 +364,7 @@ function playReply(entry,automatic=false) {
   // Keep the user's selected device voice for Maria. An earlier speaker can
   // still be heard in their own voice after the avatar has changed.
   const profile=entry.profile===reminderVoice(voice)?undefined:entry.profile
-  voice.speak(entry.text,entry.key,{automatic,profile})
+  voice.speak(entry.text,entry.key,{automatic,profile,firm:entry.firm})
 }
 function speakReply(entry) {
   lastReply=entry
@@ -392,8 +392,8 @@ function smallTalk(text,who){
     if (/^(obrigado|obrigada|valeu|muito obrigado)$/.test(words)) return 'De nada, Maurício.'
     if (/^boa (tarde|noite)$/.test(words)) return (words==='boa tarde'?'Boa tarde':'Boa noite')+', Maurício. O que quer lembrar?'
   }
-  if (elder) {
-    const reply=velhoReply(words)
+  if (who==='maria' || elder) {
+    const reply=elder?velhoReply(words):mariaReply(words)
     if(reply) return reply
   }
   if (/^(bom dia|boa tarde|boa noite)( mauricio)?$/.test(words)) return words.startsWith('bom')?phrases.dia:words.startsWith('boa tarde')?phrases.tarde:phrases.noite
@@ -750,8 +750,8 @@ function reset() {
   sizeInput()
   render()
 }
-function answer(text,profile=reminderVoice(voice)) {
-  const reply={text,profile,key:'reply-'+(++sequence),at:Date.now()}
+function answer(text,profile=reminderVoice(voice),firm=false) {
+  const reply={text,profile,firm,key:'reply-'+(++sequence),at:Date.now()}
   log.push(reply)
   speakReply(reply)
 }
@@ -773,6 +773,7 @@ async function send() {
     let intent = parseLocal(request)
     // Only a locally parsed, unambiguous command can initiate a calendar write without a second tap.
     const direct=explicitReminder(request,intent)
+    const firm = !intent && who==='maria' && mariaFirm(request)
     const casual = !intent && smallTalk(request,who)
     if (casual) intent={type:'reply',text:casual}
     if (!intent && /^(?:ver |mostrar |consultar |buscar |ler |abrir )?(?:meus |os )?(?:e-?mails?|gmail)(?: não lidos)?[?!.]*$/i.test(request)) {
@@ -788,7 +789,7 @@ async function send() {
     }
     if (!intent) {
       answer(phrases.ajuda,profile)
-    } else if (intent.type === 'reply') answer(intent.text,profile)
+    } else if (intent.type === 'reply') answer(intent.text,profile,firm)
     else if (intent.type === 'list') {
       showSchedule(profile)
     } else if (intent.type === 'reminder') {
