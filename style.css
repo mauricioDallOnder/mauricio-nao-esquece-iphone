@@ -291,3 +291,15 @@ body[data-avatar=tata] .wave i{background:#c29568}
 #stage[data-face=tata] .listen{color:#ffebca;background:#1a1212da;border-color:#f6cb8856}
 #stage[data-face=tata][data-phase=speaking] .listen{box-shadow:0 0 24px #e099404a}
 #stage[data-face=tata] #center-face,#stage[data-face=tata] #rotate-help{color:#ffebca;background:#191214d6;border-color:#f6cb8856}
+
+.agenda-guide>summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:44px;padding:10px 0}
+.agenda-guide p+p{margin-top:8px}
+.agenda-guide summary:focus-visible{outline:2px solid var(--accent)}
+.agenda-guide .actions{flex-wrap:wrap}
+.agenda-guide .actions>*{flex:1 1 152px}
+[data-do=agenda-setup] small{display:block;color:var(--muted);font-weight:400;margin-top:3px}
+#agenda-link .actions button,.agenda-guide .actions a{white-space:normal;height:auto;min-height:46px}
+#agenda-code{min-height:9rem;font:16px monospace}
+.reminder .inline{min-height:42px}
+.reminder .eyebrow svg{flex-shrink:0}
+.reminder .author{font-weight:600;display:block;margin:4px 0;color:var(--accent)}

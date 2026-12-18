@@ -4,6 +4,23 @@ export const greeting = 'Oi, Mauricio! O que você quer lembrar?'
 const failed = 'Não consegui tocar o áudio. Toque na mensagem para tentar de novo.'
 const blocked = 'Toque de novo em reproduzir para ouvir a mensagem.'
 
+// A reminder keeps the creator's local voice, never a device voice identifier.
+export function reminderVoice({tata,soft}) {
+  return tata?'tata':soft?'soft':'maria'
+}
+
+// Use the playback time. The user may open a notification several minutes late.
+export function reminderText({title,due},now=Date.now()) {
+  const left=Date.parse(due)-now
+  const minutes=Math.ceil(left/60_000)
+  let lead='seu lembrete'
+  if(left>0 && minutes<=15){
+    lead=left<60_000?'falta menos de um minuto':
+      minutes===1?'falta um minuto':'faltam '+minutes+' minutos'
+  } else if(left<=0 && left>-60_000) lead='chegou a hora'
+  return 'Maurício, '+lead+'. '+title
+}
+
 // A short, silent PCM clip lets the initial tap start the same media element
 // that will receive the reply after a network request or local synthesis.
 function silence() {
@@ -120,10 +137,11 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
   // The chosen face is stored by the app. A change of face must never
   // overwrite Maria's preference or interrupt a shared model download.
   const systemId=()=>tata?'':voiceId
-  const profileName=()=>tata?'do Seu Tata Caveira':'da Maria'
-  function workerError(code){
+  const selectedProfile=()=>reminderVoice({tata,soft})
+  const profileName=(profile=selectedProfile())=>profile==='tata'?'do Seu Tata Caveira':'da Maria'
+  function workerError(code,profile=queued?.profile){
     const message=Object.hasOwn(serviceErrors,code)?serviceErrors[code]:serviceErrors.synthesis
-    return message.replace('{perfil}',profileName())
+    return message.replace('{perfil}',profileName(profile))
   }
   function setTata(value){
     if(tata===Boolean(value)) return
@@ -141,14 +159,14 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     recovery=null
     onRecovery()
   }
-  function report({text,id,test},message){
-    recovery={text,id,test,message}
+  function report({text,id,test,profile},message){
+    recovery={text,id,test,profile,message}
     onRecovery()
     onError(message,{recoverable:true})
   }
   function retry(){
     if(!recovery) return
-    const {text,id,test}=recovery
+    const {text,id,test,profile}=recovery
     if(active?.blocked && active.id===id) {
       // The first streamed part is already available. The tap must play it
       // synchronously, without waiting for another inference or worker.
@@ -158,10 +176,10 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       emit(active,'starting')
       return nextPart(active)
     }
-    speak(text,id,{test})
+    speak(text,id,{test,profile})
   }
   function localOnce(){
-    if(tata || !recovery) return
+    if(tata || !recovery || recovery.profile) return
     const {text,id}=recovery
     stop()
     session()
@@ -200,12 +218,12 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
   }
   function check(){
     // Keep both Maria styles available after reopening with a system voice.
-    if((!systemId() || hasFiles) && install.phase==='idle') prepare(false)
+    if((!systemId() || hasFiles || queued?.profile) && install.phase==='idle') prepare(false)
   }
   function prepare(download){
-    if ((download && systemId()) || !canNeural || installing() || install.phase==='ready') return
+    if ((download && systemId() && !queued?.profile) || !canNeural || installing() || install.phase==='ready') return
     // Reuse the initial tap to unlock the eventual playback on iPhone.
-    if(download && queued) unlock()
+    if(download && queued) { session(); prime() }
     retainCache()
     status(download?'downloading':'checking')
     const fail=code=>{
@@ -227,9 +245,9 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       rememberFiles(true)
       status('ready',1)
       if(queued && !host.document?.hidden){
-        const {text,id}=queued
+        const {text,id,profile,test}=queued
         queued=null
-        playMedia(text,id,{generate:true})
+        playMedia(text,id,{generate:true,profile,test})
       } else queued=null
     }
     neural.run(download?{prepare:true}:{status:true},{
@@ -413,8 +431,8 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     if(Object.hasOwn(library,text)) return library[text]
     if(!tata && text===greeting) return './oi.mp3'
   }
-  function playMedia(text,id,{test=false,generate=false,preview=false,softSample=false}={}) {
-    const job=active={id,text,test,preview,index:0}
+  function playMedia(text,id,{test=false,generate=false,preview=false,softSample=false,profile}={}) {
+    const job=active={id,text,test,preview,profile,index:0}
     emit(job,'starting')
     if (!available()) return finish(job,failed)
     if (!generate) {
@@ -425,7 +443,8 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       return play(job,new URL(path,import.meta.url).href)
     }
     job.cursor=0
-    if (last?.text===text && last.soft===soft) {
+    const speaker=profile || selectedProfile()
+    if (last?.text===text && last.speaker===speaker) {
       job.parts=last.parts
       return nextPart(job)
     }
@@ -448,10 +467,10 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       finish(job)
       if(code==='missing' || code==='integrity' || code==='runtime-update') {
         // Lost or damaged cache requires a fresh, explicit download.
-        if(!test) queued={text,id}
-        status('missing',0,workerError(code))
+        if(!test) queued={text,id,profile}
+        status('missing',0,workerError(code,speaker))
         onNeedVoice(true)
-      } else report(job,workerError(code))
+      } else report(job,workerError(code,speaker))
     }
     function append({wave,track,more}){
       if(active!==job || !job.pending) return
@@ -462,14 +481,14 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       if(!more){
         job.pending=false
         // Cache only complete replies, in memory, for immediate replay.
-        last={text,soft,parts:job.parts}
+        last={text,speaker,parts:job.parts}
       }
       nextPart(job)
     }
     function generateAudio(){
       const request={text,offline:true,stream:true}
-      if(tata) request.tata=true
-      else if(soft) request.soft=true
+      if(speaker==='tata') request.tata=true
+      else if(speaker==='soft') request.soft=true
       if(job.relaxed) request.lowMemory=true
       neural.run(request,{
         fail,
@@ -483,18 +502,20 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     }
     generateAudio()
   }
-  function speak(text,id,{test=false,automatic=false}={}) {
+  function speak(text,id,{test=false,automatic=false,profile}={}) {
     stop()
     if (typeof text!=='string' || !text.trim()) return
     session()
-    if(systemId()) return synth.speak(text,id,voiceId,{exact:true,localOnly})
-    if((tata || !soft) && recording(text) && !(test && install.phase==='ready'))
-      return playMedia(text,id)
-    if(!canNeural) return report({text,id,test},workerError('unsupported'))
-    if(install.phase==='ready') return playMedia(text,id,{test,generate:true})
+    if(profile===undefined){
+      if(systemId()) return synth.speak(text,id,voiceId,{exact:true,localOnly})
+      if((tata || !soft) && recording(text) && !(test && install.phase==='ready'))
+        return playMedia(text,id)
+    } else if(profile!=='tata' && profile!=='soft') profile='maria'
+    if(!canNeural) return report({text,id,test,profile},workerError('unsupported',profile))
+    if(install.phase==='ready') return playMedia(text,id,{test,generate:true,profile})
     if(install.phase==='removing') return
     // During setup, keep just the latest requested reply, in memory.
-    queued={text,id}
+    queued={text,id,profile,test}
     prime()
     check()
     onNeedVoice(!automatic)
@@ -536,7 +557,8 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     canNeural,get install(){return install},download:()=>prepare(true),cancelInstall,
     get hasFiles(){return hasFiles},removeVoice,
     get recovery(){return recovery?.message},
-    get localAvailable(){return !tata && synth.available() && synth.voices().some(v=>v.local)},
+    get pendingProfile(){return recovery?.profile || queued?.profile},
+    get localAvailable(){return !tata && !recovery?.profile && synth.available() && synth.voices().some(v=>v.local)},
     retry,localOnce
   }
 }

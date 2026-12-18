@@ -1,6 +1,7 @@
-import { createPlayback, greeting } from './audio.js'
+import { agendaRow, openAgenda } from './agenda-ui.js'
+import { createPlayback, greeting, reminderVoice, reminderText } from './audio.js'
 import { clips, phrases } from './phrases.js'
-import { parseLocal, makeICS } from './local.js'
+import { parseLocal, makeICS, explicitReminder } from './local.js'
 import { $, icon, esc, format, when, inputTime, dialog, modal, tell } from './ui.js'
 
 const privateApp = document.documentElement.dataset.mode === 'private'
@@ -68,6 +69,10 @@ try {
 } catch {}
 const isTata=()=>avatar==='tata'
 const intro=()=>isTata()?tataIntro:phrases.maria
+const linked = () => Boolean(privateApp && state?.agenda?.connected)
+const applePush = () => hasPush() && subscription.endpoint.startsWith('https://web.push.apple.com/')
+const bridgeOptions = () => linked() ? {sync:true,...(applePush()?{endpoint:subscription.endpoint}:{})} : {}
+const agendaSetup = () => openAgenda(state,applePush(),appMode(),ios,voice.install.phase)
 const autoAlerts = () => hasPush() && state.push.scheduled !== false
 const clock = value => format(value,{hour:'2-digit',minute:'2-digit'})
 const time = value => '<time>'+clock(value)+'</time>'
@@ -173,7 +178,7 @@ function showRecovery(){
     return
   }
   recoveryPanel.querySelector('p').textContent=issue
-  recoveryPanel.querySelector('[data-do="retry-maria"]').textContent=isTata()?'Tentar com Tata':'Tentar com Maria'
+  recoveryPanel.querySelector('[data-do="retry-maria"]').textContent=(voice.pendingProfile ? voice.pendingProfile==='tata' : isTata())?'Tentar com Tata':'Tentar com Maria'
   recoveryPanel.querySelector('[data-do="local-once"]').hidden=!voice.localAvailable
   const anchor=dialog.open && dialog.querySelector('#audio-hint, .error')
   if(anchor) anchor.before(recoveryPanel)
@@ -193,7 +198,7 @@ function voiceDownload(){
   const partial=missingBytes>0 && missingBytes<totalBytes
   const mb=partial?Math.max(.1,missingBytes/1e6):(totalBytes||108904837)/1e6
   const size=mb.toLocaleString('pt-BR',{maximumFractionDigits:partial?1:0})+' MB'
-  const who=isTata()?' do Tata':' da Maria'
+  const who=(voice.pendingProfile ? voice.pendingProfile==='tata' : isTata())?' do Tata':' da Maria'
   const action=phase==='failed'?'Tentar de novo':(update?'Atualizar voz':partial?'Completar voz':'Baixar voz')+who
   return {size,label:action+' · '+size,partial,update}
 }
@@ -201,7 +206,7 @@ function refreshVoiceOffer(){
   const {phase,progress,message}=voice.install
   const downloading=phase==='downloading'
   const need=phase==='missing' || phase==='failed'
-  voiceOffer.hidden=!state || voice.voiceId!=='' || !voice.canNeural ||
+  voiceOffer.hidden=!state || (voice.voiceId!=='' && !voice.pendingProfile) || !voice.canNeural ||
     (!downloading && !(need && showVoiceOffer))
   if(voiceOffer.hidden) return
   const mainAction=voiceOffer.querySelector('[data-do="install-maria"]')
@@ -345,7 +350,7 @@ function updateVoices() {
 function stopVoice() { voice.stop() }
 function say(r) {
   if (speaking?.id===r.id) return stopVoice()
-  voice.speak('Mauricio, seu lembrete. '+r.title,r.id)
+  voice.speak(reminderText(r),r.id,r.voice?{profile:r.voice}:{})
 }
 function speakReply(entry) {
   lastReply=entry
@@ -372,15 +377,40 @@ function calendarAction(r,label) {
   if (ios && privateApp) return '<a class="inline add-event" href="./api/calendar/'+encodeURIComponent(r.id)+'.ics">'+inner+'</a>'
   return '<button class="inline add-event" data-do="export" data-id="'+id+'">'+inner+'</button>'
 }
+function noticeAt(r) {
+  return r.noticeAt ?? (Date.parse(r.due)-(r.voice?900000:0))
+}
+function deliveryStatus(r) {
+  if (r.calendar==='unknown') return 'Salvo no app. O Google ainda não confirmou o evento.'
+  if (r.calendar==='detached') return 'Agenda desconectada. Confira o evento no Google.'
+  if (r.calendar==='queued') return 'No Google Agenda · Aviso de voz '+(noticeAt(r)>Date.now()?'às '+clock(noticeAt(r)):'programado')
+  if (r.calendar==='synced') return 'No Google Agenda · Aviso do app não confirmado'
+  if (linked()) return 'Salvo no app. Ainda não foi enviado à agenda.'
+  if (state.agenda?.available) return 'Salvo apenas no app. Conecte o Google Agenda para ativar os avisos.'
+  return autoAlerts()?'Aviso ativado neste aparelho':'Para receber o aviso, salve no Calendário.'
+}
+function agendaOptions(r) {
+  const id=esc(r.id)
+  if (r.calendar==='queued' || r.calendar==='detached')return ''
+  if (linked()) {
+    if(r.calendar==='synced' && !applePush()) return '<button class="inline" data-do="agenda-setup">Ativar avisos de voz</button>'
+    const label=r.calendar==='synced'?'Programar aviso de voz':r.calendar==='unknown'?'Verificar no Google':'Enviar ao Google Agenda'
+    return '<button class="inline" data-do="agenda-sync" data-id="'+id+'">'+icon('calendar')+label+'</button>'
+  }
+  return (state.agenda?.available?'<button class="inline" data-do="agenda-setup">Configurar calendário e voz</button>':'')+
+    (!autoAlerts()?calendarAction(r,'Adicionar ao Calendário')+'<button class="inline" data-do="details" data-id="'+id+'">Opções de aviso</button>':'')
+}
 function reminder(r,due,at) {
   const active = r.id===focusId
-  const text = due ? 'Hora do seu lembrete' : 'Lembrete salvo'
-  const delivery = due ? ({failed:'O envio do aviso falhou.',missed:'Sem envio do aviso.'})[r.state] :
-    autoAlerts() ? 'Aviso ativado neste aparelho' : 'Para receber o aviso, salve no Calendário.'
+  const future=Date.parse(r.due)>Date.now()
+  const voiceNote=due && r.voice
+  const text = voiceNote ? 'Mensagem de voz' : due ? 'Hora do seu lembrete' : 'Lembrete salvo'
+  const delivery = future ? deliveryStatus(r) : ({failed:'O envio do aviso falhou.',missed:'Sem envio do aviso.'})[r.state]
+  const author = r.voice ? '<span class="author">'+avatarNames[r.voice==='tata'?'tata':'maria']+'</span>' : ''
   return '<article class="bubble reminder'+(due?' due':'')+(active?' focus':'')+'" data-reminder="'+esc(r.id)+'">'+
-    '<div class="eyebrow">'+icon(due?'bell':'clock')+text+'</div><button class="item" data-do="details" data-id="'+esc(r.id)+'"><span><strong>'+esc(r.title)+'</strong><small>'+when(r.due)+'</small></span>'+icon('more')+'</button>'+
-    (delivery?'<small>'+esc(delivery)+'</small>':'')+
-    (!due && !autoAlerts()?calendarAction(r,'Adicionar ao Calendário')+'<button class="inline" data-do="details" data-id="'+esc(r.id)+'">Opções de aviso</button>':'')+
+    '<div class="eyebrow">'+icon(due?'bell':'clock')+text+'</div>'+author+
+    '<button class="item" data-do="details" data-id="'+esc(r.id)+'"><span><strong>'+esc(r.title)+'</strong><small>'+when(r.due)+'</small></span>'+icon('more')+'</button>'+
+    (delivery?'<small>'+esc(delivery)+'</small>':'')+(future?agendaOptions(r):'')+
     sound(r)+time(at)+'</article>'
 }
 function emails(entry) {
@@ -396,15 +426,13 @@ function divideDay(value) {
 // The reminder store doubles as a durable inbox. Only transient chat text lives in memory.
 function thread() {
   const now=Date.now()
-  const entries = log.filter(entry=>!entry.id || (getItem(entry.id) && Date.parse(getItem(entry.id).due)>now))
-  const prior = state.items.filter(r=>Date.parse(r.due)<=now)
+  const entries = log.filter(entry=>!entry.id || (getItem(entry.id) && noticeAt(getItem(entry.id))>now))
+  const prior = state.items.filter(r=>noticeAt(r)<=now)
   const unread = prior.slice(-50)
   if (focusId && !unread.some(r=>r.id===focusId) && prior.some(r=>r.id===focusId)) unread.push(getItem(focusId))
-  for (const item of unread) entries.push({id:item.id,due:true,at:Date.parse(item.due)})
-  if (!log.length) {
-    const next=current().find(i=>i.id===focusId)||current()[0]
-    if (next) entries.push({id:next.id,at:today})
-  }
+  for (const item of unread) entries.push({id:item.id,due:true,at:noticeAt(item)})
+  const next=focusId ? getItem(focusId) : !log.length && current().find(i=>noticeAt(i)>now)
+  if (next && !entries.some(e=>e.id===next.id)) entries.push({id:next.id,at:today})
   entries.sort((a,b)=>a.at-b.at)
   let html='',lastDay=''
   if (!entries.length) {
@@ -421,7 +449,10 @@ function thread() {
   return '<div class="thread" role="log" aria-live="polite">'+html+'</div>'
 }
 let shownDue=''
-function dueIds() { return state.items.filter(r=>Date.parse(r.due)<=Date.now()).map(r=>r.id).join() }
+function dueIds() {
+  const now=Date.now()
+  return state.items.filter(r=>noticeAt(r)<=now).map(r=>r.id+(Date.parse(r.due)<=now?'done':'')).join()
+}
 function render(scroll=true) {
   if (!state) return
   const top = main.scrollTop
@@ -462,18 +493,20 @@ function showEmail(filter='in:inbox') {
 function edit(proposal={}) {
   const planned = proposal.due ? new Date(Math.ceil(Date.parse(proposal.due)/60000)*60000) : new Date(Math.ceil((Date.now()+3600000)/900000)*900000)
   const title = proposal.title || ''
-  modal('Novo lembrete','<form id="create"><label for="title">Lembrar de</label><input maxlength="200" id="title" value="'+esc(title)+'" required placeholder="Ex. Ligar para o dentista">'+
+  const profile=proposal.voice||reminderVoice(voice)
+  modal('Novo lembrete','<form id="create" data-profile="'+profile+'"><label for="title">Lembrar de</label><input maxlength="200" id="title" value="'+esc(title)+'" required placeholder="Ex. Ligar para o dentista">'+
     '<label for="due">Data e hora</label><input required type="datetime-local" id="due" value="'+inputTime(planned)+'"><small>'+esc(zone.replaceAll('_',' '))+'</small>'+
-    '<div class="card"><h3>'+(autoAlerts()?'Notificação do app':'Aviso pelo Calendário')+'</h3><p class="hint">'+
-    (autoAlerts()?'O servidor enviará o aviso no horário escolhido.':'Depois de salvar, adicione o evento ao Calendário e confira o alerta para ser avisado com o app fechado.')+'</p></div>'+
+    '<div class="card"><h3>'+(linked()?'Calendário e voz':autoAlerts()?'Notificação do app':'Aviso pelo Calendário')+'</h3><p class="hint">'+
+    (linked()?'Salvo também no Google Agenda. '+(applePush()?'O aviso de voz é programado para 15 minutos antes ou assim que você salvar, se faltar menos tempo.':'Ative os avisos do app neste iPhone.'):autoAlerts()?'O servidor enviará o aviso no horário escolhido.':'Depois de salvar, adicione o evento ao Calendário e confira o alerta para ser avisado com o app fechado.')+'</p></div>'+
     '<div class="actions"><button class="secondary" type="button" data-do="close">Cancelar</button><button class="primary">Salvar lembrete</button></div></form>')
   if (!title || title === 'Lembrete') { $('#title').focus(); $('#title').select() }
 }
 function details(r) {
   const future = Date.parse(r.due)>Date.now()
   modal('Lembrete', '<h3>'+esc(r.title)+'</h3><p>'+when(r.due)+'</p>'+
-    (future? '<div class="card"><h3>'+(autoAlerts()?'Aviso programado':'Para receber o aviso')+'</h3><p class="hint">'+
-      (autoAlerts()?'Você também pode criar uma cópia no Calendário.':'Confirme a inclusão do evento no Calendário e selecione o alerta na hora do evento. Confira se o Calendário pode enviar notificações.')+'</p>'+
+    (future && (linked()||r.calendar==='detached') ? '<div class="card"><h3>Calendário e voz</h3><p class="hint">'+esc(deliveryStatus(r))+'</p>'+agendaOptions(r)+'</div>' :
+     future? '<div class="card"><h3>'+(autoAlerts()?'Aviso programado':'Para receber o aviso')+'</h3><p class="hint">'+
+      (autoAlerts()?'Você também pode criar uma cópia no Calendário.':'Confirme a inclusão do evento no Calendário e confira o horário do alerta. Confira se o Calendário pode enviar notificações.')+'</p>'+
       '<div class="actions">'+calendarAction(r,'Exportar para o Calendário')+'</div>'+
       '<button class="inline" data-do="google-calendar" data-id="'+esc(r.id)+'">Abrir no Google Agenda '+icon('external')+'</button><small>Ao abrir, você envia o título e o horário ao Google. Confirme o alerta e salve lá.</small>'+
       (state.push.configured && state.push.scheduled!==false && !hasPush()?'<button class="inline" data-do="settings">Configurar notificações</button>':'')+'</div>':'')+
@@ -593,7 +626,7 @@ dialog.addEventListener('close',()=>{
   showRecovery()
 })
 function settings() {
-  const commands = '<button class="row" data-do="agenda">'+icon('calendar')+'Meus lembretes</button><button class="row" data-do="email">'+icon('mail')+'Consultar Gmail</button><button class="row" data-do="reset">'+icon('new')+'Nova conversa</button>'
+  const commands = agendaRow(state,applePush())+'<button class="row" data-do="agenda">'+icon('calendar')+'Meus lembretes</button><button class="row" data-do="email">'+icon('mail')+'Consultar Gmail</button><button class="row" data-do="reset">'+icon('new')+'Nova conversa</button>'
   const install = '<div class="group"><h3>Usar no iPhone</h3><p class="hint">No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Abra o app pelo ícone instalado.</p></div>'
   const options=Object.keys(avatarNames).filter(canSelect)
     .map(id=>'<option value="'+id+'"'+(id===avatar?' selected':'')+'>'+avatarNames[id]+'</option>').join('')
@@ -613,18 +646,18 @@ function settings() {
     '<input id="voice-sample" type="text" maxlength="160" autocomplete="off" value="Oi, Maurício! Como foi o seu dia?"></div>'+
     '<button class="inline" data-do="test-audio">'+icon('play')+'Testar áudio</button>'+
     '<button hidden class="inline warn" data-do="remove-voice">Remover voz baixada</button></div>'
-  const offline = '<div class="group"><h3>Modo local</h3><p class="hint">Os lembretes ficam neste navegador. Para ter um aviso com o app fechado, adicione o evento ao Calendário e confirme o alerta.</p></div>'
+  const offline = '<div class="group"><h3>Modo local</h3><p class="hint">Os lembretes ficam neste navegador. Para salvar novos eventos automaticamente e receber avisos com o app fechado, use a versão privada em ⋯ → Calendário e voz.</p></div>'
   if (!server) { modal('Conversa',commands+audioPrefs+offline+(appMode()?'':install)); return refreshVoiceOptions() }
   const preview='<label class="toggle"><input id="preview" type="checkbox" '+(device.showPreview?'checked':'')+'>Mostrar texto do lembrete</label><small>O texto pode aparecer na tela bloqueada.</small>'
   const notifications = state.push.scheduled===false ?
-    '<p class="hint">Depois de salvar um lembrete, toque em Adicionar ao Calendário. Confirme o evento com alerta no horário. Para receber avisos com o app fechado, permita as notificações do Calendário nos Ajustes do iPhone.</p>' :
+    '<p class="hint">Depois de salvar um lembrete, toque em Adicionar ao Calendário. Confira o horário do alerta. Para receber avisos com o app fechado, permita as notificações do Calendário nos Ajustes do iPhone.</p>' :
     !state.push.configured ? '<p class="hint">O envio de avisos ainda não está configurado.</p>' :
     ios && !appMode() ? '<p class="hint">Abra o app pela Tela de Início do iPhone para permitir avisos.</p>' :
     preview+
     (hasPush()?'<div class="actions"><button class="primary" data-do="save-preview">Salvar prévia</button><button class="secondary" data-do="test">Testar</button></div><button class="inline warn" data-do="unsubscribe">Desativar neste aparelho</button>':
     '<div class="actions"><button class="primary" data-do="subscribe">Ativar notificações</button></div>')
   modal('Conversa',commands+audioPrefs+(appMode()?'':install)+
-    '<div class="group"><h3>Notificações</h3>'+notifications+'</div>'+
+    (state.agenda?.available?'':'<div class="group"><h3>Notificações</h3>'+notifications+'</div>')+
     '<div class="group"><h3>Gmail</h3>'+(state.gmail.configured?
       (state.gmail.connected?'<button class="inline warn" data-do="disconnect">Desconectar Gmail</button>':'<button class="inline" data-do="connect">Conectar para leitura</button>'):
       '<p class="hint">A autorização do Google ainda não está configurada.</p>')+
@@ -687,6 +720,10 @@ async function send() {
   try {
     const request=text.replace(/^(?:maria(?: (?:7|sete) saias)?|(?:seu )?tat[aá](?: caveira)?)[,:! ]+\s*/i,'') || text
     let intent = parseLocal(request)
+    const addressed=/^(?:seu )?tat[aá](?: caveira)?[,:! ]/i.test(text)?'tata':
+      /^maria(?: (?:7|sete) saias)?[,:! ]/i.test(text)?(voice.soft?'soft':'maria'):reminderVoice(voice)
+    // Only a locally parsed, unambiguous command can initiate a calendar write without a second tap.
+    const direct=explicitReminder(request,intent)
     const casual = !intent && smallTalk(text)
     if (casual) intent={type:'reply',text:casual}
     if (!intent && /^(?:ver |mostrar |consultar |buscar |ler |abrir )?(?:meus |os )?(?:e-?mails?|gmail)(?: não lidos)?[?!.]*$/i.test(request)) {
@@ -706,16 +743,59 @@ async function send() {
     else if (intent.type === 'list') {
       showSchedule()
     } else if (intent.type === 'reminder') {
+      if (direct && privateApp && state.agenda?.available) return await saveReminder(intent.title,intent.due,addressed)
       const day=format(intent.due,{weekday:'long',day:'numeric',month:'long'})
       const hour=clock(intent.due)
       answer('Posso te lembrar de '+intent.title+'? Confira o horário de '+day+', às '+hour+', e confirme para salvar.')
-      edit(intent)
+      edit({...intent,voice:addressed})
     } else if (intent.type === 'email') {
       answer(state.gmail.connected?'Confirme a busca para eu consultar o Gmail.':'Primeiro, conecte o Gmail para consultar suas mensagens.')
       showEmail(intent.query)
     }
   } catch (err) { if (state && context===generation) answer(err.message) }
   finally { busy = false; render() }
+}
+async function saveReminder(title,due,profile){
+  const r={id:crypto.randomUUID(),title,due,...(privateApp?{voice:profile,...bridgeOptions()}:{})}
+  stopVoice()
+  if(server && autoSpeak)voice.unlock()
+  if(server)await action('reminders',r)
+  else saveLocal([...readLocal().items,r])
+  if(!state)return
+  dialog.close()
+  focusId=r.id
+  log.push({id:r.id,at:Date.now()})
+  const saved=getItem(r.id)
+  const text=saved?.calendar==='queued'?'Pronto, salvei no calendário e programei o aviso de voz.':
+    saved?.calendar==='synced'?'Salvei no calendário. O aviso do aplicativo ainda não foi confirmado.':
+    linked()?'Salvei no aplicativo. Confira a sincronização com o Google.':
+    state.agenda?.available?'Salvei no aplicativo. Para receber avisos, conecte o Google Agenda.':
+    autoAlerts()?'Pronto, lembrete salvo.':'Pronto, lembrete salvo. Para receber o aviso, adicione ao Calendário.'
+  speakReply({text,key:'saved-'+r.id})
+  render()
+}
+async function copyAgenda() {
+  const code=fetch('./api/agenda/script',{credentials:'same-origin',cache:'no-store',redirect:'error'}).then(async response=>{
+    if(!response.ok || !response.headers.get('content-type')?.startsWith('text/plain'))throw Error('Não consegui obter o código. Abra o app privado novamente.')
+    return response.text()
+  })
+  try{
+    if(window.ClipboardItem && navigator.clipboard?.write) {
+      await navigator.clipboard.write([new ClipboardItem({'text/plain':code.then(s=>new Blob([s],{type:'text/plain'}))})])
+    } else await navigator.clipboard.writeText(await code)
+    const status=$('#agenda-copy-status')
+    if(status)status.textContent='Código copiado. Cole no editor do Apps Script.'
+  }catch{
+    const source=await code
+    const status=$('#agenda-copy-status')
+    if(!status)return
+    status.textContent='Selecione e copie o código abaixo.'
+    const box=$('#agenda-code')||document.createElement('textarea')
+    box.id='agenda-code';box.className='field';box.readOnly=true
+    box.setAttribute('aria-label','Código para o Google Apps Script')
+    box.value=source
+    status.after(box);box.select()
+  }
 }
 async function submit(form) {
   switch (form.id) {
@@ -734,15 +814,14 @@ async function submit(form) {
       next.setDate(next.getDate()+1)
       const delta = next.getTimezoneOffset() - date.getTimezoneOffset()
       if (delta > 0 && inputTime(new Date(date.getTime()+delta*60000)) === raw) throw Error('O relógio marca esta hora duas vezes. Escolha outro horário.')
-      const r = {id:crypto.randomUUID(),title,due:date.toISOString()}
-      stopVoice()
-      if (server && autoSpeak) voice.unlock()
-      if (server) await action('reminders',r)
-      else saveLocal([...readLocal().items,r])
-      dialog.close()
-      log.push({id:r.id,at:Date.now()})
-      speakReply({text:autoAlerts()?'Pronto, lembrete salvo.':'Pronto, lembrete salvo. Para receber o aviso, adicione ao Calendário.',key:'saved-'+r.id})
-      return render()
+      return saveReminder(title,date.toISOString(),form.dataset.profile)
+    }
+    case 'agenda-link': {
+      const url=$('#agenda-url').value.trim(), secret=$('#agenda-secret').value.trim()
+      await action('agenda/connect',{url,secret})
+      form.reset()
+      render()
+      return agendaSetup()
     }
     case 'client-google': {
       const file = $('#oauth-file').files?.[0]
@@ -784,6 +863,30 @@ async function click(button) {
   const r = state?.items.find(i=>i.id===button.dataset.id)
   switch (act) {
     case 'settings': return settings()
+    case 'agenda-setup': return agendaSetup()
+    case 'agenda-copy': return copyAgenda()
+    case 'agenda-enable':
+      await enablePush()
+      render()
+      return agendaSetup()
+    case 'agenda-test':
+      if(!applePush())throw Error('Ative os avisos neste iPhone.')
+      await action('agenda/test',{endpoint:subscription.endpoint})
+      return tell('Teste aceito pela Apple. Confira a Central de Notificações.')
+    case 'agenda-disable': await disablePush(); render();return agendaSetup()
+    case 'agenda-unlink':
+      return modal('Desconectar a agenda?', '<p>Os novos lembretes ficarão só no app. Os eventos e avisos já programados no Google continuarão ativos. Para interromper os avisos, desative-os neste iPhone antes de desconectar.</p><div class="actions"><button class="secondary" data-do="agenda-setup">Voltar</button><button class="primary red" data-do="agenda-disconnect">Desconectar</button></div>')
+    case 'agenda-disconnect':
+      await action('agenda/disconnect')
+      render()
+      return agendaSetup()
+    case 'agenda-sync':
+      if(!r || !linked())return
+      await action('agenda/sync',{id:r.id,...bridgeOptions()})
+      dialog.close()
+      focusId=r.id
+      render()
+      return tell(deliveryStatus(getItem(r.id)))
     case 'select-face':
       dialog.close()
       return selectFace(button.dataset.face)
@@ -793,7 +896,7 @@ async function click(button) {
     case 'dismiss-maria':
       voice.cancelInstall(true)
       return hideVoiceOffer()
-    case 'install-maria':
+    case 'install-maria': if(dialog.open)dialog.close();return downloadMaria()
     case 'download-voice': return downloadMaria()
     case 'cancel-voice': return voice.cancelInstall(true)
     case 'remove-voice':
@@ -847,7 +950,7 @@ async function click(button) {
       return
     }
     case 'remove':
-      if (r) modal('Excluir lembrete?', '<h3>'+esc(r.title)+'</h3><p class="hint">Uma cópia exportada para o Calendário continuará lá.</p><div class="actions"><button class="secondary" data-do="close">Voltar</button><button class="primary red" data-do="delete" data-id="'+esc(r.id)+'">Excluir da agenda</button></div>')
+      if (r) modal('Excluir lembrete?', '<h3>'+esc(r.title)+'</h3><p class="hint">'+(linked() && Date.parse(r.due)+86400000>Date.now() && ['queued','synced','unknown'].includes(r.calendar)?'O evento e o aviso que o app programou no Google também serão cancelados.':'Confira separadamente as cópias que ficaram no Calendário.')+'</p><div class="actions"><button class="secondary" data-do="close">Voltar</button><button class="primary red" data-do="delete" data-id="'+esc(r.id)+'">Excluir da agenda</button></div>')
       return
     case 'delete':
       if (!r) return dialog.close()
@@ -955,10 +1058,12 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   })
 }
 async function start() {
-  const status = new URLSearchParams(location.search).get('gmail')
+  const params=new URLSearchParams(location.search)
+  const status = params.get('gmail')
   readLink()
   try {
     await refresh(true)
+    if (privateApp && state?.agenda && params.get('agenda')==='1') agendaSetup()
     if (status) tell(status==='ok'?'Gmail conectado.':'A conexão com o Gmail não foi concluída.')
   } catch (err) {
     if (!$('#login')) { lock(); if ($('#login')) $('#login .error').textContent=err.message }

@@ -80,9 +80,16 @@ function absoluteDue(date, clock, now) {
 const fold = s => s.replace(/[À-ÿ]/g, c => c.normalize('NFD')[0]).toLowerCase()
 const mask = (s, match) => s.slice(0, match.index) + ' '.repeat(match[0].length) + s.slice(match.index + match[0].length)
 
+const commandStart = original => fold(original).replace(/^(?:(?:mauricio nao esquece|lume)[,! ]+)?(?:por favor[, ]+)?/, '')
+
+export function explicitReminder(text,intent) {
+  if(intent?.type!=='reminder' || !intent.title || intent.title==='Lembrete' || intent.title.length>200)return false
+  return order.test(commandStart(text.normalize('NFC').trim().replace(/\s+/g,' ')))
+}
+
 export function parseLocal(text, now = new Date()) {
   let original = text.normalize('NFC').trim().replace(/\s+/g, ' ')
-  const start = fold(original).replace(/^(?:(?:mauricio nao esquece|lume)[,! ]+)?(?:por favor[, ]+)?/, '')
+  const start = commandStart(original)
   if (list.test(start) || /^(?:o que tenho|tenho algo) (?:agendado|na agenda)\??$/.test(start)) return { type: 'list' }
   const command = start.match(order)
   const body = start.slice(command?.[0].length ?? 0)
@@ -149,13 +156,14 @@ const stamp = date => date.toISOString().replace(/[-:]|\.\d{3}/g, '')
 
 export function makeICS({ id, title, due }) {
   const date = stamp(new Date(due))
+  const trigger = Date.parse(due)-Date.now() > 900000 ? '-PT15M' : 'PT0S'
   const summary = escapeText(title || 'Lembrete')
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mauricio nao esquece//Lembretes//PT-BR', 'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT', 'UID:' + escapeText(id || date) + '@lume.local', 'DTSTAMP:' + stamp(new Date()),
     'DTSTART:' + date, 'DURATION:PT15M', 'TRANSP:TRANSPARENT', 'SUMMARY:' + summary,
     // Keep the display text inside the alarm. The event has no notes, link or location.
-    'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0S', 'DESCRIPTION:' + summary, 'END:VALARM',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:'+trigger, 'DESCRIPTION:' + summary, 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR',
   ].map(foldLine).join('\r\n') + '\r\n'
 }
