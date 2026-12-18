@@ -32,21 +32,23 @@ As duas vozes destacam as sílabas tônicas do português brasileiro e variam a 
 | **Maria · Suave** | Tem um timbre mais grave e um ritmo mais calmo. Você pode ouvir a amostra antes de instalar. Depois da instalação, o app gera todas as respostas com essa voz se você a escolher, inclusive a apresentação. |
 | **Voz do aparelho** | Só aparece na comparação se o navegador oferecer uma voz local em português do Brasil. Você verá o nome dela na lista. |
 
-Se aparecer **Amostra** ao lado de **Suave**, instale a voz da Maria para liberar o botão **Usar**. Você também pode trocar a voz diretamente no seletor de **Voz de Maria**. As opções marcadas **online** em **Outras vozes do aparelho** podem enviar o texto ao serviço de voz do sistema.
+Se aparecer **Amostra** ao lado de **Suave**, instale o pacote básico para liberar o botão **Usar**. Você também pode trocar a voz diretamente no seletor de **Voz de Maria**. As opções marcadas **online** em **Outras vozes do aparelho** podem enviar o texto ao serviço de voz do sistema.
 
 ## Instale a voz para ler textos novos
 
-**Se as vozes da Maria ou do Seu Tatá já estão instaladas, o Preto Velho usa os mesmos arquivos.** Os quatro perfis compartilham um único modelo, que também funciona com os arquivos salvos nas versões 11 e 12.
+**Maria e Seu Tatá** já falam com as novas vozes nas apresentações e saudações. As seis risadas são as gravações originais. A fala é sintética.
 
-1. Acima do campo de mensagem ou no menu **⋯**, toque em **Baixar voz** para o avatar selecionado. A primeira instalação usa cerca de **109 MB**. Se os arquivos da versão 10 ainda estiverem salvos, a atualização usa cerca de **10,6 MB**.
-2. Prefira o Wi-Fi e mantenha o app aberto. Se o download foi interrompido, o app indica quanto falta para completá-lo. Se falhar, toque em **Tentar de novo**.
-3. Na seção de voz do seu avatar, escreva uma frase sua em **Frase de teste** e toque em **Testar áudio**. Para a Maria, selecione **Maria 7 Saias · Conversa** ou **Maria 7 Saias · Suave**.
+1. Abra **⋯** com a Maria ou o Seu Tatá selecionado. Para a Maria, escolha **Maria 7 Saias · Conversa**.
+2. Toque em **Baixar vozes naturais · 116,5 MB**. Uma instalação atende os dois avatares, inclusive nos avisos de voz. Prefira Wi-Fi e mantenha o app aberto até terminar.
+3. Deixe **Usar vozes naturais** ativado. Escreva algo em **Frase de teste** e toque em **Testar áudio**.
+
+O **pacote básico** continua disponível, com cerca de 109 MB. Ele atende os três avatares e é necessário para gerar frases novas com o Preto Velho e com a voz Suave da Maria. Quem já o tem pode mantê-lo instalado. Sem o pacote de vozes naturais, as respostas novas usam o básico, se selecionado e disponível.
 
 Depois da instalação, a síntese funciona sem internet. A primeira frase pode levar alguns segundos. O app lê respostas longas em trechos, com possíveis pausas entre eles.
 
 Se a voz não iniciar, o app pode pausar a animação 3D para liberar memória e tentar mais uma vez. Se o aviso continuar, toque em **Tentar com** e no nome indicado. Com a Maria, quando houver uma voz local em português disponível, **Voz do iPhone só desta vez** lê apenas aquela resposta. A voz escolhida para as próximas mensagens permanece a mesma.
 
-Se o navegador apagar dados ou houver arquivos danificados, o download pode ser maior que o estimado. Para liberar espaço, toque em **Remover voz baixada** e confirme. Isso remove o modelo compartilhado pelos três avatares. Seus lembretes, as 24 falas prontas de **Conversa** e as gravações do Seu Tatá e do Preto Velho continuam disponíveis.
+Se precisar de espaço, use **Remover vozes naturais** ou **Remover pacote básico**. Cada botão apaga apenas o pacote indicado. Os lembretes, as falas prontas e as risadas continuam disponíveis. Se uma instalação for interrompida, volte ao menu para completar o download.
 
 ## Crie um lembrete
 
@@ -71,6 +73,8 @@ Maria traz uma rosa vermelha nos cabelos pretos, brincos dourados, colares de co
 
 O app gera os cabelos e os adornos da Maria em 3D por código. A textura da parte frontal do rosto foi criada com o ImageGen e acompanha os movimentos da malha facial. A malha da cabeça foi adaptada de recursos do MakeHuman distribuídos em `ara3d-data@1.3.1` sob [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-As 24 falas de **Conversa**, a amostra de **Suave**, as gravações do Seu Tatá e do Preto Velho e as respostas produzidas no aparelho usam o [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). **Conversa** combina os estilos `pf_dora`, `af_heart` e `bf_emma`. **Suave** combina `pf_dora` e `af_nova`. A voz do Seu Tatá combina `pm_santa`, `bm_lewis` e `am_onyx`. A do Preto Velho combina `pm_santa`, `am_santa` e `bm_lewis`. O eSpeak NG (GPLv3) identifica os fonemas dos novos textos e o Kokoro gera o áudio com ONNX Runtime Web 1.18.0 (MIT).
+As 24 falas de **Conversa** e as três falas do Seu Tatá usam [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) com os estilos F5 e M5, respectivamente. O pacote opcional usa os mesmos estilos e a [versão quantizada](https://huggingface.co/askurios8/supertonic-3-int8) dos três modelos maiores. O uso está sujeito à [licença OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE). As risadas são tocadas separadamente e não serviram para treinar as vozes.
 
-A instalação baixa os arquivos do jsDelivr ou unpkg e verifica os hashes SHA-256. A síntese neural não envia suas mensagens nem o áudio a esses serviços. Consulte os créditos, as licenças e as referências ao código-fonte em [neural-worker.js](neural-worker.js) (GPLv3).
+O pacote básico usa [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) e o eSpeak NG (GPLv3). A voz básica da Maria combina os estilos `pf_dora`, `af_nicole` e `af_heart`. A voz básica do Seu Tatá combina `pm_santa`, `am_michael` e `am_onyx`. O Preto Velho e a voz Suave mantêm os perfis anteriores.
+
+Os dois pacotes usam ONNX Runtime Web 1.18.0 (MIT). O app baixa os arquivos do jsDelivr, unpkg ou Hugging Face somente na instalação solicitada. A síntese de voz roda no aparelho. O app verifica os hashes SHA-256 dos arquivos e não envia suas frases ou o áudio aos servidores de download. Consulte os créditos, as licenças e as referências ao código-fonte em [neural-worker.js](neural-worker.js).

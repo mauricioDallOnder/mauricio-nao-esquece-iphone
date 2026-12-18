@@ -206,36 +206,44 @@ voiceOffer.innerHTML='<button data-do="install-maria">'+icon('download')+
 $('#footer').prepend(voiceOffer)
 let showVoiceOffer=true
 try { showVoiceOffer=localStorage.getItem('mauricio:voice-offer')!=='later' } catch {}
-function voiceDownload(){
-  const {phase,totalBytes,missingBytes,update}=voice.install
+function voiceDownload(natural=false){
+  const {phase,totalBytes,missingBytes,update}=natural?voice.naturalInstall:voice.install
   const partial=missingBytes>0 && missingBytes<totalBytes
-  const mb=partial?Math.max(.1,missingBytes/1e6):(totalBytes||108904837)/1e6
-  const size=mb.toLocaleString('pt-BR',{maximumFractionDigits:partial?1:0})+' MB'
+  const mb=partial?Math.max(.1,missingBytes/1e6):(totalBytes || (natural?116480418:108904837))/1e6
+  const size=mb.toLocaleString('pt-BR',{maximumFractionDigits:partial || natural?1:0})+' MB'
   const who=' '+voiceLabel(speaker(voice.pendingProfile))
-  const action=phase==='failed'?'Tentar de novo':(update?'Atualizar voz':partial?'Completar voz':'Baixar voz')+who
+  const action=phase==='failed'?'Tentar de novo':
+    natural?(partial?'Completar':'Baixar')+' vozes naturais':
+    update?'Atualizar voz'+who:partial?'Completar voz'+who:'Baixar pacote básico'
   return {size,label:action+' · '+size,partial,update}
 }
 function refreshVoiceOffer(){
-  const {phase,progress,message}=voice.install
+  const basic=voice.install, extra=voice.naturalInstall
+  const natural=extra.phase==='downloading' || (voice.naturalEligible && voice.naturalEnabled &&
+    ['missing','failed'].includes(basic.phase) && (extra.phase==='ready' || !voiceDownload().partial))
+  const {phase,progress,message}=natural?extra:basic
   const downloading=phase==='downloading'
   const need=phase==='missing' || phase==='failed'
   voiceOffer.hidden=!state || (voice.voiceId!=='' && !voice.pendingProfile) || !voice.canNeural ||
     (!downloading && !(need && showVoiceOffer))
   if(voiceOffer.hidden) return
   const mainAction=voiceOffer.querySelector('[data-do="install-maria"]')
+  mainAction.dataset.pack=natural?'natural':'basic'
   mainAction.disabled=downloading
-  const {label,partial}=voiceDownload()
+  const {label,partial}=voiceDownload(natural)
   mainAction.querySelector('strong').textContent=downloading?
     (progress>=1?'Preparando a voz…':'Baixando a voz · '+Math.floor(progress*100)+'%'):
     label
   voiceOffer.querySelector('.plain').setAttribute('aria-label',downloading?'Cancelar download':'Agora não')
   voiceOffer.querySelector('small').textContent=downloading?'Mantenha o app aberto.':
-    (message || (partial?'Vou usar os arquivos já salvos.':'Um download para os três avatares.'))
+    (message || (natural?'Maria e Seu Tatá · Funciona sem internet.':
+      partial?'Vou usar os arquivos já salvos.':'Um download para os três avatares.'))
 }
-function downloadMaria(){
+function downloadMaria(natural=false){
   showVoiceOffer=true
   try { localStorage.removeItem('mauricio:voice-offer') } catch {}
-  voice.download()
+  if(natural) voice.downloadNatural()
+  else voice.download()
 }
 function hideVoiceOffer(){
   showVoiceOffer=false
@@ -611,8 +619,8 @@ function refreshComparison(busy){
   const hint=$('#voice-tip')
   hint.hidden=busy || softReady || voice.install.phase==='checking'
   hint.textContent=!voice.canNeural?'Este navegador só reproduz as amostras.':
-    voice.voiceId?'Para liberar a Suave, escolha Conversa e baixe a voz da Maria.':
-    'Para usar a Suave nas respostas, instale a voz da Maria abaixo.'
+    voice.voiceId?'Para liberar a Suave, escolha Conversa e baixe o pacote básico.':
+    'Para usar a Suave nas respostas, instale o pacote básico.'
   if(compare.hidden){
     compare.open=false
     $('#voice-samples').innerHTML=''
@@ -631,6 +639,28 @@ function refreshComparison(busy){
     (native?row('native',native.name,native.id):'')
   updatePreviewButtons()
 }
+function refreshNaturalVoices(basicBusy){
+  const {phase,progress,message}=voice.naturalInstall
+  const downloading=phase==='downloading'
+  const busy=downloading || phase==='removing' || phase==='checking'
+  const panel=$('#natural-voices')
+  panel.hidden=!voice.canNeural || (avatar==='velho' && !busy)
+  const download=$('[data-do="download-natural"]')
+  download.hidden=basicBusy || busy || phase==='ready'
+  download.innerHTML=icon('download')+esc(voiceDownload(true).label)
+  $('#natural-progress').hidden=!downloading
+  $('#natural-progress').value=progress
+  $('[data-do="cancel-natural"]').hidden=!downloading
+  $('[data-do="remove-natural"]').hidden=basicBusy || busy || !voice.hasNaturalFiles
+  $('#natural-toggle').hidden=phase!=='ready' || basicBusy
+  $('#natural-enabled').checked=voice.naturalEnabled
+  $('#natural-hint').textContent=message ||
+    (phase==='checking'?'Verificando as vozes naturais…':
+     phase==='removing'?'Removendo as vozes naturais…':
+     downloading?(progress>=1?'Preparando as vozes…':'Baixando · '+Math.floor(progress*100)+'%. Mantenha o app aberto.'):
+     phase==='ready'?'Vozes disponíveis sem internet.':'')
+  return busy
+}
 function refreshVoiceOptions(){
   showRecovery()
   refreshVoiceOffer()
@@ -640,27 +670,28 @@ function refreshVoiceOptions(){
   const removing=phase==='removing'
   const neural=voice.mode==='neural'
   const downloading=phase==='downloading'
+  const naturalBusy=refreshNaturalVoices(removing || downloading || phase==='checking')
   if(!downloading || !field.length) field.innerHTML=voiceOptions()
   field.value=neural?(voice.soft?'soft':'neural'):'speaker:'+voice.voiceId
   field.hidden=fixedVoice()
   $('#voice-title').textContent='Voz '+voiceLabel(speaker())
   $('#tata-sample').hidden=avatar!=='tata'
   $('#velho-sample').hidden=avatar!=='velho'
-  field.disabled=removing || downloading || fixedVoice()
+  field.disabled=removing || downloading || naturalBusy || fixedVoice()
   refreshComparison(field.disabled)
   $('#voice-progress').hidden=!downloading
   $('#voice-progress').value=progress
   $('[data-do="download-voice"]').innerHTML=icon('download')+esc(voiceDownload().label)
-  $('[data-do="download-voice"]').hidden=!neural || !voice.canNeural || (phase!=='missing' && phase!=='failed')
+  $('[data-do="download-voice"]').hidden=naturalBusy || !neural || !voice.canNeural || (phase!=='missing' && phase!=='failed')
   $('[data-do="cancel-voice"]').hidden=!downloading
-  $('[data-do="remove-voice"]').hidden=!voice.hasFiles || removing || downloading || phase==='checking'
-  $('#voice-try').hidden=!neural || phase!=='ready'
+  $('[data-do="remove-voice"]').hidden=naturalBusy || !voice.hasFiles || removing || downloading || phase==='checking'
+  $('#voice-try').hidden=!voice.ready
   const sample=$('#voice-sample')
   if(sample.value===sample.defaultValue){
     sample.defaultValue=avatar==='velho'?'Sente aqui, meu fio. Como foi o seu dia?':'Oi, Maurício! Como foi o seu dia?'
     sample.value=sample.defaultValue
   }
-  $('[data-do="test-audio"]').hidden=removing || downloading || (voice.soft && phase!=='ready')
+  $('[data-do="test-audio"]').hidden=naturalBusy || removing || downloading || (voice.soft && phase!=='ready')
   $('#audio-hint').textContent=audioHint()
 }
 function audioHint(){
@@ -674,17 +705,21 @@ function audioHint(){
   if(!voice.canNeural) return 'Este navegador só consegue tocar as falas gravadas.'
   if(phase==='checking') return 'Verificando se a voz já está no aparelho…'
   if(phase==='downloading') return progress>=1?'Preparando a voz…':'Baixando a voz · '+Math.floor(progress*100)+'%. Mantenha o app aberto.'
+  if(phase==='failed' && message) return message
+  if(voice.naturalActive) return phase==='ready'?'O pacote básico também está instalado.':
+    'Para gerar falas com Maria · Suave ou Preto Velho, instale o pacote básico.'
   if(message) return message
   if(phase==='ready') return voice.soft?'A Maria gera todas as falas no aparelho. A primeira pode levar alguns segundos.':
-    'Voz baixada neste aparelho. A primeira frase pode levar alguns segundos.'
+    'Pacote básico instalado. A primeira frase pode levar alguns segundos.'
   const {size,partial,update}=voiceDownload()
   if(update) return 'A atualização da voz usa os arquivos já salvos. Faltam cerca de '+size+'.'
   if(partial) return 'Faltam cerca de '+size+'. Vou aproveitar os arquivos salvos no aparelho.'
-  return 'Baixe cerca de '+size+' uma vez, de preferência pelo Wi-Fi. O áudio é gerado no aparelho, sem enviar suas mensagens.'
+  return 'O pacote básico inclui os três avatares e Maria · Suave. Baixe de preferência pelo Wi-Fi.'
 }
 voice.onVoicesChanged(refreshVoiceOptions)
 dialog.addEventListener('change',event=>{
   if (event.target.id==='face-mode') return selectFace(event.target.value)
+  if (event.target.id==='natural-enabled') return voice.setNaturalEnabled(event.target.checked)
   if (event.target.id!=='audio-mode' || fixedVoice()) return
   const value=event.target.value
   voice.setVoice(value.startsWith('speaker:')?value.slice(8):'',{soft:value==='soft'})
@@ -710,6 +745,15 @@ function settings() {
     '<details hidden id="voice-compare"><summary>Comparar vozes</summary>'+
     '<p class="hint">“'+esc(phrases.dia.replace('Mauricio','Maurício'))+'”</p>'+
     '<div id="voice-samples"></div><small hidden id="voice-tip"></small></details>'+
+    '<div hidden id="natural-voices">'+
+    '<button hidden class="primary" data-do="download-natural"></button>'+
+    '<label hidden class="toggle" id="natural-toggle"><input type="checkbox" id="natural-enabled">Usar vozes naturais</label>'+
+    '<p class="hint">Para as respostas e os lembretes da Maria (Conversa) e do Seu Tatá. Vozes sintéticas. A fala é gerada neste aparelho.</p>'+
+    '<a href="https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE" rel="noreferrer" target="_blank">Supertonic 3 · OpenRAIL-M</a>'+
+    '<p class="hint" id="natural-hint" role="status"></p>'+
+    '<progress hidden id="natural-progress" max="1" value="0" aria-label="Download das vozes naturais"></progress>'+
+    '<button hidden class="inline" data-do="cancel-natural">'+icon('close')+'Cancelar download</button>'+
+    '<button hidden class="inline warn" data-do="remove-natural">Remover vozes naturais</button></div>'+
     '<p class="hint" id="audio-hint" role="status"></p>'+
     '<progress hidden id="voice-progress" max="1" value="0" aria-label="Download da voz"></progress>'+
     '<button hidden class="inline" data-do="download-voice"></button>'+
@@ -717,7 +761,7 @@ function settings() {
     '<div hidden id="voice-try"><label for="voice-sample">Frase de teste</label>'+
     '<input id="voice-sample" type="text" maxlength="160" autocomplete="off" value="Oi, Maurício! Como foi o seu dia?"></div>'+
     '<button class="inline" data-do="test-audio">'+icon('play')+'Testar áudio</button>'+
-    '<button hidden class="inline warn" data-do="remove-voice">Remover voz baixada</button></div>'
+    '<button hidden class="inline warn" data-do="remove-voice">Remover pacote básico</button></div>'
   const offline = '<div class="group"><h3>Modo local</h3><p class="hint">Os lembretes ficam neste navegador. Para salvar novos eventos automaticamente e receber avisos com o app fechado, use a versão privada em ⋯ → Calendário e voz.</p></div>'
   if (!server) { modal('Conversa',commands+audioPrefs+offline+(appMode()?'':install)); return refreshVoiceOptions() }
   const preview='<label class="toggle"><input id="preview" type="checkbox" '+(device.showPreview?'checked':'')+'>Mostrar texto do lembrete</label><small>O texto pode aparecer na tela bloqueada.</small>'
@@ -979,12 +1023,22 @@ async function click(button) {
     case 'dismiss-maria':
       voice.cancelInstall(true)
       return hideVoiceOffer()
-    case 'install-maria': if(dialog.open)dialog.close();return downloadMaria()
+    case 'install-maria': if(dialog.open)dialog.close();return downloadMaria(button.dataset.pack==='natural')
     case 'download-voice': return downloadMaria()
+    case 'download-natural': return downloadMaria(true)
+    case 'cancel-natural':
     case 'cancel-voice': return voice.cancelInstall(true)
+    case 'remove-natural':
+      stopVoice()
+      return modal('Remover as vozes naturais?', '<p>Vou apagar só o pacote de vozes naturais da Maria e do Seu Tatá neste aparelho. Seus lembretes, as falas prontas e o pacote básico serão mantidos.</p>'+
+        '<div class="actions"><button class="secondary" data-do="settings">Voltar</button><button class="inline warn" data-do="confirm-remove-natural">Remover</button></div>')
+    case 'confirm-remove-natural':
+      hideVoiceOffer()
+      voice.removeNatural()
+      return settings()
     case 'remove-voice':
       stopVoice()
-      return modal('Remover a voz neural?', '<p>Vou apagar só os arquivos da voz neural deste aparelho. Os três avatares usam os mesmos arquivos. Seus lembretes e as falas prontas continuam disponíveis.</p>'+
+      return modal('Remover o pacote básico?', '<p>Os três avatares usam este pacote. Seus lembretes, as falas prontas e as vozes naturais instaladas serão mantidos.</p>'+
         '<div class="actions"><button class="secondary" data-do="settings">Voltar</button><button class="inline warn" data-do="confirm-remove-voice">Remover</button></div>')
     case 'confirm-remove-voice':
       hideVoiceOffer()
@@ -1004,7 +1058,7 @@ async function click(button) {
     case 'test-audio': {
       if (speaking?.id===testId) return stopVoice()
       $('#audio-hint').textContent=audioHint()
-      const sample=voice.mode==='neural' && voice.install.phase==='ready'?$('#voice-sample').value.trim():''
+      const sample=voice.ready?$('#voice-sample').value.trim():''
       return voice.speak(sample||(fixedVoice()?intro():phrases.testemaria),testId,{test:true})
     }
     case 'close': return dialog.close()

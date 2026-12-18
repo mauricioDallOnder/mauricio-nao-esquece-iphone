@@ -22,7 +22,7 @@ export const phrases = Object.freeze({
   "dia": "Bom dia, Mauricio! O que temos para hoje?",
   "tarde": "Boa tarde, Mauricio! Como posso te ajudar?",
   "lembrete": "Confira o dia e a hora. Se estiver tudo certo, toque em salvar lembrete.",
-  "maria": "Eu sou a Maria 7 Saias. Que bom te ver, Maurício! Vamos pôr essa agenda em ordem?",
+  "maria": "Oi, Maurício! Sou eu, a Maria 7 Saias. Me conta, como é que você tá hoje?",
   "maria-conselho": mariaAdvice,
   "testemaria": "Oi, Mauricio! Aqui é a Maria 7 Saias. Está me ouvindo bem?",
   "falta1": "Confira a data e o horário. Use, por exemplo, “me lembre de ligar amanhã às 14h30”.",
@@ -46,7 +46,7 @@ export function mariaDelivery(text,firm){
   return {mood:'normal',laugh:false}
 }
 
-export const tataIntro = 'Eu sou o Seu Tatá Caveira. Estou aqui, Maurício. O que quer lembrar?'
+export const tataIntro = 'Eu sou o Seu Tatá Caveira. Pode falar, Maurício. O que você quer lembrar?'
 export const tataClips = Object.freeze({
   [phrases.dia]:'./tata.mp3',
   [tataIntro]:'./tata-intro.mp3',

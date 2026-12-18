@@ -58,7 +58,7 @@ const serviceErrors={
 // Only an explicit installation can authorize downloading model files. Reading
 // dynamic text is always a separate offline operation, even after cache eviction.
 function neuralWorker(host) {
-  let worker,serial=0,timer
+  let worker,serial=0,timer,natural=false
   function cancel(){
     serial++
     host.clearTimeout(timer)
@@ -66,6 +66,10 @@ function neuralWorker(host) {
     worker=null
   }
   function run(request,{done,fail,progress,part}){
+    // A worker keeps its model and WASM heap alive between phrases. Release
+    // both before crossing over to the other package, especially on iPhone.
+    if(natural!==Boolean(request.natural)) cancel()
+    natural=Boolean(request.natural)
     const id=++serial
     function end(){
       serial++
@@ -113,7 +117,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
   const key='mauricio:explicit-speaker:v4'
   const localKey=key+':local'
   const softKey='mauricio:voice-soft:v1'
-  const filesKey='mauricio:voice-files:v1'
+  const naturalKey='mauricio:natural-enabled:v1'
   let media, active, last, url, priming, primed=false, queued, recovery
   const ios=/iPhone|iPad|iPod/.test(host.navigator?.userAgent) ||
     (host.navigator?.platform==='MacIntel' && host.navigator?.maxTouchPoints>1)
@@ -121,26 +125,28 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
   const available=()=>typeof host.Audio==='function' && typeof host.URL?.createObjectURL==='function'
   const canNeural=available() && typeof host.Worker==='function'
   const neural=neuralWorker(host)
-  // WebKit can lose a worker-owned Cache handle when a failed or stopped
-  // worker is terminated. Hold a window reference until explicit removal.
-  let voiceCache
-  function retainCache(){
-    if(!ios || voiceCache) return
-    try { voiceCache=host.caches?.open('maria-neural-pt-v1').catch(()=>{voiceCache=null}) } catch {}
+  function voicePack(key,cacheName,natural=false){
+    let files=false
+    try { files=host.localStorage.getItem(key)==='1' } catch {}
+    return {key,cacheName,natural,files,inventory:{},install:{phase:natural && !files?'missing':'idle',progress:0,message:''}}
   }
-  let inventory={}
-  let avatar='maria', voiceId='', localOnly=false, soft=false, install={phase:'idle',progress:0,message:''}, hasFiles=false
+  const base=voicePack('mauricio:voice-files:v1','maria-neural-pt-v1')
+  const natural=voicePack('mauricio:natural-files:v1','mauricio-natural-pt-v1',true)
+  let avatar='maria', voiceId='', localOnly=false, soft=false, naturalEnabled=true
   try {
     voiceId=host.localStorage.getItem(key) || ''
     soft=!voiceId && host.localStorage.getItem(softKey)==='1'
     localOnly=Boolean(voiceId && host.localStorage.getItem(localKey)===voiceId)
-    hasFiles=host.localStorage.getItem(filesKey)==='1'
+    naturalEnabled=host.localStorage.getItem(naturalKey)!=='0'
   } catch {}
 
   // The chosen face is stored by the app. A change of face must never
   // overwrite Maria's preference or interrupt a shared model download.
   const systemId=()=>avatar==='maria'?voiceId:''
   const selectedProfile=()=>avatar==='maria' && soft?'soft':avatar
+  const supportsNatural=(profile=selectedProfile())=>profile==='maria' || profile==='tata'
+  const usesNatural=profile=>supportsNatural(profile) && naturalEnabled && natural.install.phase==='ready'
+  const ready=profile=>usesNatural(profile) || base.install.phase==='ready'
   const profileName=(profile=selectedProfile())=>profile==='tata'?'do Seu Tatá Caveira':
     profile==='velho'?'do Preto Velho':'da Maria'
   function workerError(code,profile=queued?.profile){
@@ -153,9 +159,9 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     stop()
     last=null
     avatar=next
-    if(install.message) install={...install,message:''}
-    if(install.phase==='idle' && canNeural && !systemId()) check()
-    else onInstall(install)
+    if(base.install.message) base.install={...base.install,message:''}
+    check()
+    onInstall(base.install)
   }
 
   // Keep the text in memory only. Any stop, logout or new request clears it.
@@ -190,98 +196,139 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     session()
     synth.speak(text,id,'',{localOnly:true})
   }
-  function status(phase,progress=0,message=''){
-    install={...inventory,phase,progress,message}
-    onInstall(install)
+  function status(pack,phase,progress=0,message=''){
+    pack.install={...pack.inventory,phase,progress,message}
+    onInstall(base.install)
   }
-  // An interrupted download can leave verified chunks for a future retry.
-  // Allow removing those files too, including after switching to another voice.
-  function rememberFiles(value){
-    if(hasFiles===value) return
-    hasFiles=value
-    try { host.localStorage.setItem(filesKey,value?'1':'0') } catch {}
+  function rememberFiles(pack,value){
+    if(pack.files===value) return
+    pack.files=value
+    try { host.localStorage.setItem(pack.key,value?'1':'0') } catch {}
   }
   function installing(){
-    return install.phase==='checking' || install.phase==='downloading' || install.phase==='removing'
+    return [base,natural].find(pack=>['checking','downloading','removing'].includes(pack.install.phase))
   }
   function cancelInstall(refresh=false){
     queued=null
-    if(!installing() || install.phase==='removing') return
+    const pack=installing()
+    if(!pack || pack.install.phase==='removing') return
     neural.cancel()
-    if(refresh && inventory.totalBytes) {
-      status('idle')
-      prepare(false)
+    if(refresh && (pack.inventory.totalBytes || pack.natural)) {
+      status(pack,'idle')
+      prepare(pack,false)
     }
-    else status('missing')
+    else status(pack,pack.install.phase==='checking'?'idle':'missing')
   }
-  function inventoryFrom(data){
+  function inventoryFrom(pack,data){
     const {totalBytes,missingBytes,update}=data
     if(!Number.isSafeInteger(totalBytes) || totalBytes<=0) return
     const valid=Number.isSafeInteger(missingBytes) && missingBytes>0 && missingBytes<=totalBytes
-    inventory={totalBytes,missingBytes:valid?missingBytes:totalBytes,update:Boolean(update && valid)}
-    if(valid && missingBytes<totalBytes) rememberFiles(true)
+    pack.inventory={totalBytes,missingBytes:valid?missingBytes:totalBytes,update:Boolean(update && valid)}
+    if(valid) rememberFiles(pack,missingBytes<totalBytes)
   }
+  // Recover a cache even when only the localStorage marker was cleared.
+  // Never create a second worker to check for a package that was never used.
+  let discovered=natural.files
   function check(){
-    // Keep both Maria styles available after reopening with a system voice.
-    if((!systemId() || hasFiles || queued?.profile) && install.phase==='idle') prepare(false)
+    if(!canNeural || installing() || active?.pending) return
+    if(!discovered){
+      discovered=true
+      try {
+        host.caches?.has?.(natural.cacheName).then(found=>{
+          if(found && natural.install.phase==='missing' && !natural.files){
+            status(natural,'idle')
+            check()
+          }
+        }).catch(()=>{})
+      } catch {}
+    }
+    if((!systemId() || base.files || queued?.profile) && base.install.phase==='idle') return prepare(base,false)
+    if(natural.install.phase==='idle') return prepare(natural,false)
+    resumeQueued()
   }
-  function prepare(download){
-    if ((download && systemId() && !queued?.profile) || !canNeural || installing() || install.phase==='ready') return
-    // Reuse the initial tap to unlock the eventual playback on iPhone.
-    if(download && queued) { session(); prime() }
-    retainCache()
-    status(download?'downloading':'checking')
+  function resumeQueued(){
+    if(!queued || !ready(queued.profile)) return
+    const {text,id,profile,test,firm}=queued
+    queued=null
+    if(!host.document?.hidden) playMedia(text,id,{generate:true,profile,test,firm})
+  }
+  function enableNatural(value){
+    naturalEnabled=value
+    try { host.localStorage.setItem(naturalKey,value?'1':'0') } catch {}
+  }
+  function setNaturalEnabled(value){
+    if(installing() || natural.install.phase!=='ready' || naturalEnabled===value) return
+    stop()
+    last=null
+    enableNatural(value)
+    onInstall(base.install)
+  }
+  function prepare(pack,download){
+    if(!canNeural || installing() || pack.install.phase==='ready') return
+    if(download){
+      if(!pack.natural && systemId() && !queued?.profile) return
+      if(active) stop()
+      // Reuse the initial tap to unlock the eventual playback on iPhone.
+      if(queued) { session(); prime() }
+    }
+    // Hold a window reference to the cache. WebKit can otherwise drop
+    // worker-owned handles on termination during cancellation or switching.
+    if(ios && !pack.cache){
+      try { pack.cache=host.caches?.open(pack.cacheName).catch(()=>{pack.cache=null}) } catch {}
+    }
+    const flags=pack.natural?{natural:true}:{}
+    status(pack,download?'downloading':'checking')
+    const unavailable=code=>{
+      status(pack,code==='missing'?'missing':'failed',0,code==='missing'?'':workerError(code))
+      check()
+    }
     const fail=code=>{
-      if(code==='missing') return status('missing')
       // A late runtime failure can leave all files safely installed. Never
       // request them again just because inference did not initialize.
-      if(download && hasFiles && ['memory','worker','model','wasm-runtime','wasm-policy','unsupported'].includes(code)){
-        const unavailable=()=>status('failed',0,workerError(code))
-        return neural.run({status:true},{fail:unavailable,done:data=>{
-          inventoryFrom(data)
+      if(download && pack.files && ['memory','worker','model','wasm-runtime','wasm-policy','unsupported'].includes(code)){
+        return neural.run({...flags,status:true},{fail:()=>unavailable(code),done:data=>{
+          inventoryFrom(pack,data)
           if(data.cached) return installed()
-          unavailable()
+          unavailable(code)
         }})
       }
-      status('failed',0,workerError(code))
+      unavailable(code)
     }
     function installed(){
-      inventory={}
-      rememberFiles(true)
-      status('ready',1)
-      if(queued && !host.document?.hidden){
-        const {text,id,profile,test,firm}=queued
-        queued=null
-        playMedia(text,id,{generate:true,profile,test,firm})
-      } else queued=null
+      pack.inventory={}
+      rememberFiles(pack,true)
+      if(pack.natural && download) enableNatural(true)
+      status(pack,'ready',1)
+      check()
     }
-    neural.run(download?{prepare:true}:{status:true},{
+    neural.run(download?{...flags,prepare:true}:{...flags,status:true},{
       progress:p=>{
-        if(p>0) rememberFiles(true)
-        status('downloading',p)
+        if(p>0) rememberFiles(pack,true)
+        status(pack,'downloading',p)
       },
       fail,
       done:data=>{
-        if(!download) inventoryFrom(data)
+        if(!download) inventoryFrom(pack,data)
         if (!(download?data.ready:data.cached)) return fail(download?'unsupported':'missing')
         installed()
       }
     })
   }
-  function removeVoice(){
-    if(!canNeural || installing() || !hasFiles) return
+  function removeVoice(pack){
+    if(!canNeural || installing() || !pack.files) return
     clear()
-    voiceCache=null
-    status('removing')
-    const fail=()=>status('idle',0,'Não consegui remover os arquivos de voz. Tente de novo.')
-    neural.run({clear:true},{
+    pack.cache=null
+    status(pack,'removing')
+    const fail=()=>status(pack,'failed',0,'Não consegui remover os arquivos de voz. Tente de novo.')
+    neural.run(pack.natural?{clear:true,natural:true}:{clear:true},{
       fail,
       done:({cleared})=>{
         neural.cancel()
         if(!cleared) return fail()
-        rememberFiles(false)
-        inventory={}
-        status('missing',0,selectedProfile()==='soft'?'A voz foi removida. Baixe de novo para ouvir Maria · Suave ou escolha Maria · Conversa.':
+        rememberFiles(pack,false)
+        pack.inventory={}
+        status(pack,'missing',0,pack.natural?'Vozes naturais removidas. As falas prontas continuam disponíveis.':
+          selectedProfile()==='soft'?'A voz foi removida. Baixe de novo para ouvir Maria · Suave ou escolha Maria · Conversa.':
           'A voz baixada foi removida. As falas prontas continuam disponíveis.')
       }
     })
@@ -366,7 +413,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     stop()
     cancelInstall()
     last=null
-    if (install.phase!=='removing') neural.cancel()
+    if (!installing()) neural.cancel()
     primed=false
   }
   // Each speaker has three different takes. Advance only when the clip
@@ -480,7 +527,8 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       return play(job,new URL(path,import.meta.url).href)
     }
     job.cursor=0
-    if (last?.text===text && last.speaker===speaker && last.mood===mood) {
+    const pack=usesNatural(speaker)?natural:base
+    if (last?.text===text && last.speaker===speaker && last.mood===mood && last.pack===pack) {
       job.parts=last.parts
       return nextPart(job)
     }
@@ -501,10 +549,14 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
         return
       }
       finish(job)
-      if(code==='missing' || code==='integrity' || code==='runtime-update') {
-        // Lost or damaged cache requires a fresh, explicit download.
+      const missing=['missing','integrity','runtime-update'].includes(code)
+      if(missing) status(pack,'missing',0,workerError(code,speaker))
+      // If the optional package disappears, an installed basic voice can
+      // still read the entire reply. Never repeat an already streamed part.
+      if(pack.natural && missing && !job.parts.length && base.install.phase==='ready')
+        return playMedia(text,id,{test,generate:true,profile,firm})
+      if(missing && !job.parts.length){
         if(!test) queued={text,id,profile,firm}
-        status('missing',0,workerError(code,speaker))
         onNeedVoice(true)
       } else report(job,workerError(code,speaker))
     }
@@ -517,12 +569,13 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       if(!more){
         job.pending=false
         // Cache only complete replies, in memory, for immediate replay.
-        last={text,speaker,mood,parts:job.parts}
+        last={text,speaker,mood,pack,parts:job.parts}
       }
       nextPart(job)
     }
     function generateAudio(){
       const request={text,offline:true,stream:true}
+      if(pack.natural) request.natural=true
       if(speaker==='tata') request.tata=true
       else if(speaker==='velho') request.velho=true
       else if(speaker==='soft') request.soft=true
@@ -550,11 +603,12 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     // Replaying a different avatar's reply keeps its own recordings, even
     // when Maria has a device voice selected or the neural model is absent.
     const speaker=profile || selectedProfile()
-    if(standaloneLaugh(text,speaker) || (recording(text,speaker) && !(test && install.phase==='ready')))
+    if(standaloneLaugh(text,speaker) || (recording(text,speaker) && !(test && ready(speaker))))
       return playMedia(text,id,{test,profile,firm})
     if(!canNeural) return report({text,id,test,profile,firm},workerError('unsupported',profile))
-    if(install.phase==='ready') return playMedia(text,id,{test,generate:true,profile,firm})
-    if(install.phase==='removing') return
+    const busy=installing()
+    if(!busy && ready(speaker)) return playMedia(text,id,{test,generate:true,profile,firm})
+    if(busy?.install.phase==='removing') return
     // During setup, keep just the latest requested reply, in memory.
     queued={text,id,profile,test,firm}
     prime()
@@ -575,7 +629,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
   }
   function setVoice(id,{comparison=false,soft:chooseSoft=false}={}) {
     if(avatar!=='maria') return
-    if(chooseSoft && (id || install.phase!=='ready')) return
+    if(chooseSoft && (id || base.install.phase!=='ready')) return
     const selected=id && synth.voices().find(v=>v.id===id)
     if((id===voiceId && chooseSoft===soft) || (id && (!selected || (comparison && !brazilian(selected))))) return
     clear()
@@ -587,8 +641,8 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
       host.localStorage.setItem(localKey,localOnly?id:'')
       host.localStorage.setItem(key,id)
     } catch {}
-    if(!id && install.phase!=='ready') prepare(false)
-    else onInstall(install)
+    if(!id && base.install.phase!=='ready') prepare(base,false)
+    else onInstall(base.install)
   }
   return {
     speak,stop,clear,unlock,check,get mode(){return systemId()?'system':'neural'},
@@ -597,8 +651,14 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
     get tata(){return avatar==='tata'},get velho(){return avatar==='velho'},get soft(){return selectedProfile()==='soft'},
     preview,get comparisonVoice(){return avatar==='maria' && available() && synth.available() && synth.voices().find(brazilian)},
     voices:()=>avatar==='maria'?synth.voices():[],onVoicesChanged:synth.onVoicesChanged,setVoice,get voiceId(){return systemId()},
-    canNeural,get install(){return install},download:()=>prepare(true),cancelInstall,
-    get hasFiles(){return hasFiles},removeVoice,
+    canNeural,get install(){return base.install},download:()=>prepare(base,true),cancelInstall,
+    get hasFiles(){return base.files},removeVoice:()=>removeVoice(base),
+    get naturalInstall(){return natural.install},downloadNatural:()=>prepare(natural,true),
+    get hasNaturalFiles(){return natural.files},removeNatural:()=>removeVoice(natural),
+    get naturalEnabled(){return naturalEnabled},setNaturalEnabled,
+    get naturalActive(){return !systemId() && usesNatural()},
+    get ready(){return !systemId() && ready()},
+    get naturalEligible(){return supportsNatural(recovery?.profile || queued?.profile)},
     get recovery(){return recovery?.message},
     get pendingProfile(){return recovery?.profile || queued?.profile},
     get localAvailable(){return avatar==='maria' && !recovery?.profile && !laughOnly(recovery?.text) && synth.available() && synth.voices().some(v=>v.local)},

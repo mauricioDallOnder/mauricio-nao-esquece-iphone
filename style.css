@@ -192,7 +192,12 @@ select.field{appearance:none;padding-right:38px;background:#04111a url("data:ima
 }
 @media(min-height:700px){dialog:has(#create),dialog:has(#search){margin-bottom:max(12px,env(safe-area-inset-bottom));max-height:calc(100dvh - 26dvh - 100px)}dialog:has(#create)::backdrop,dialog:has(#search)::backdrop{backdrop-filter:none;background:linear-gradient(transparent 25%,#070610a8 50%)}}
 #audio-hint{margin-top:9px}
-#voice-progress{width:100%;height:7px;accent-color:var(--accent)}
+#voice-progress,#natural-progress{width:100%;height:7px;accent-color:var(--accent)}
+#natural-voices{margin:8px 0 12px;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+#natural-voices .primary{width:100%;padding-inline:8px;margin-bottom:8px}
+#natural-toggle{margin:0 0 6px;min-height:36px;font-size:15px}
+#natural-voices a{display:inline-block;color:var(--accent);font-size:13px;padding:4px 0}
+#natural-hint:not(:empty){margin-top:5px;color:var(--text)}
 #voice-try label{margin-top:10px}
 
 #portrait[data-turn]{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
