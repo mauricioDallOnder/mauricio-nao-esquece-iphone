@@ -6,8 +6,8 @@
 
 Toque no nome no alto da conversa e escolha **Maria 7 Saias**, **Seu Tatá Caveira** ou **Preto Velho**. Toque no rosto para ouvir a apresentação. A troca preserva as mensagens, os lembretes e as preferências de voz da Maria.
 
-- **Preto Velho** usa camisa branca, guia de contas e cachimbo de madeira. Ele fala baixo, com voz grave e serena. Experimente “Bom dia, Vovô”, “A bênção” ou “Vovô, me dê um conselho sobre paciência”.
-- **Seu Tatá Caveira** fala com voz grave e firme. A gargalhada é seca e contida, em dois pulsos curtos no fim da fala. A sílaba forte do nome é a última, “tá”. O app também reconhece “Tata” escrito sem acento.
+- **Preto Velho** usa camisa branca, guia de contas e cachimbo de madeira. Ele fala baixo, com voz de senhor, grave e serena. Faz pausas para respirar entre as frases. Experimente “Bom dia, Vovô”, “A bênção” ou “Vovô, me dê um conselho sobre paciência”.
+- **Seu Tatá Caveira** fala com voz grave e firme. No fim da fala, ele solta uma gargalhada grave e seca de 1,25 segundo. Os quatro sons vão perdendo força. A sílaba forte do nome é a última, “tá”. O app também reconhece “Tata” escrito sem acento.
 - **Maria 7 Saias** oferece os perfis **Conversa** e **Suave**.
 
 A apresentação e as saudações “Oi” e “Bom dia” já vêm com o app. Para ouvir outra frase, abra **⋯**, escolha a seção de voz do avatar e use **Frase de teste**. Os lembretes guardam a voz de quem recebeu o pedido, mesmo se você trocar de avatar depois.
@@ -69,6 +69,6 @@ Maria traz uma rosa vermelha nos cabelos pretos, brincos dourados, colares de co
 
 O app gera os cabelos e os adornos da Maria em 3D por código. A textura da parte frontal do rosto foi criada com o ImageGen e acompanha os movimentos da malha facial. A malha da cabeça foi adaptada de recursos do MakeHuman distribuídos em `ara3d-data@1.3.1` sob [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-As 23 falas de **Conversa**, a amostra de **Suave**, as gravações do Seu Tatá e do Preto Velho e as respostas produzidas no aparelho usam o [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). **Conversa** combina os estilos `pf_dora` e `af_heart`. **Suave** combina `pf_dora` e `af_nova`. A voz do Seu Tatá combina `pm_santa`, `bm_lewis` e `am_onyx`. A do Preto Velho combina `pm_santa`, `am_santa` e `am_onyx`. O eSpeak NG (GPLv3) identifica os fonemas dos novos textos e o Kokoro gera o áudio com ONNX Runtime Web 1.18.0 (MIT).
+As 23 falas de **Conversa**, a amostra de **Suave**, as gravações do Seu Tatá e do Preto Velho e as respostas produzidas no aparelho usam o [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). **Conversa** combina os estilos `pf_dora` e `af_heart`. **Suave** combina `pf_dora` e `af_nova`. A voz do Seu Tatá combina `pm_santa`, `bm_lewis` e `am_onyx`. A do Preto Velho combina `pm_santa`, `am_santa` e `bm_lewis`. O eSpeak NG (GPLv3) identifica os fonemas dos novos textos e o Kokoro gera o áudio com ONNX Runtime Web 1.18.0 (MIT).
 
 A instalação baixa os arquivos do jsDelivr ou unpkg e verifica os hashes SHA-256. A síntese neural não envia suas mensagens nem o áudio a esses serviços. Consulte os créditos, as licenças e as referências ao código-fonte em [neural-worker.js](neural-worker.js) (GPLv3).
