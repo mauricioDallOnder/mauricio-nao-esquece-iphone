@@ -209,7 +209,7 @@ try { showVoiceOffer=localStorage.getItem('mauricio:voice-offer')!=='later' } ca
 function voiceDownload(natural=false){
   const {phase,totalBytes,missingBytes,update}=natural?voice.naturalInstall:voice.install
   const partial=missingBytes>0 && missingBytes<totalBytes
-  const mb=partial?Math.max(.1,missingBytes/1e6):(totalBytes || (natural?116480418:108904837))/1e6
+  const mb=partial?Math.max(.1,missingBytes/1e6):(totalBytes || (natural?116188949:108904837))/1e6
   const size=mb.toLocaleString('pt-BR',{maximumFractionDigits:partial || natural?1:0})+' MB'
   const who=' '+voiceLabel(speaker(voice.pendingProfile))
   const action=phase==='failed'?'Tentar de novo':
@@ -236,7 +236,7 @@ function refreshVoiceOffer(){
     label
   voiceOffer.querySelector('.plain').setAttribute('aria-label',downloading?'Cancelar download':'Agora não')
   voiceOffer.querySelector('small').textContent=downloading?'Mantenha o app aberto.':
-    (message || (natural?'Maria e Seu Tatá · Funciona sem internet.':
+    (message || (natural?'Três vozes · Funciona sem internet.':
       partial?'Vou usar os arquivos já salvos.':'Um download para os três avatares.'))
 }
 function downloadMaria(natural=false){
@@ -644,7 +644,7 @@ function refreshNaturalVoices(basicBusy){
   const downloading=phase==='downloading'
   const busy=downloading || phase==='removing' || phase==='checking'
   const panel=$('#natural-voices')
-  panel.hidden=!voice.canNeural || (avatar==='velho' && !busy)
+  panel.hidden=!voice.canNeural
   const download=$('[data-do="download-natural"]')
   download.hidden=basicBusy || busy || phase==='ready'
   download.innerHTML=icon('download')+esc(voiceDownload(true).label)
@@ -707,7 +707,7 @@ function audioHint(){
   if(phase==='downloading') return progress>=1?'Preparando a voz…':'Baixando a voz · '+Math.floor(progress*100)+'%. Mantenha o app aberto.'
   if(phase==='failed' && message) return message
   if(voice.naturalActive) return phase==='ready'?'O pacote básico também está instalado.':
-    'Para gerar falas com Maria · Suave ou Preto Velho, instale o pacote básico.'
+    'Só a voz Maria · Suave precisa do pacote básico.'
   if(message) return message
   if(phase==='ready') return voice.soft?'A Maria gera todas as falas no aparelho. A primeira pode levar alguns segundos.':
     'Pacote básico instalado. A primeira frase pode levar alguns segundos.'
@@ -748,7 +748,7 @@ function settings() {
     '<div hidden id="natural-voices">'+
     '<button hidden class="primary" data-do="download-natural"></button>'+
     '<label hidden class="toggle" id="natural-toggle"><input type="checkbox" id="natural-enabled">Usar vozes naturais</label>'+
-    '<p class="hint">Para as respostas e os lembretes da Maria (Conversa) e do Seu Tatá. Vozes sintéticas. A fala é gerada neste aparelho.</p>'+
+    '<p class="hint">Para as respostas e os lembretes da Maria (Conversa), do Seu Tatá e do Preto Velho. O aparelho gera as vozes sintéticas.</p>'+
     '<a href="https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE" rel="noreferrer" target="_blank">Supertonic 3 · OpenRAIL-M</a>'+
     '<p class="hint" id="natural-hint" role="status"></p>'+
     '<progress hidden id="natural-progress" max="1" value="0" aria-label="Download das vozes naturais"></progress>'+
@@ -1030,7 +1030,7 @@ async function click(button) {
     case 'cancel-voice': return voice.cancelInstall(true)
     case 'remove-natural':
       stopVoice()
-      return modal('Remover as vozes naturais?', '<p>Vou apagar só o pacote de vozes naturais da Maria e do Seu Tatá neste aparelho. Seus lembretes, as falas prontas e o pacote básico serão mantidos.</p>'+
+      return modal('Remover as vozes naturais?', '<p>Vou remover as vozes naturais dos três avatares neste aparelho. Seus lembretes, as falas prontas e o pacote básico serão mantidos.</p>'+
         '<div class="actions"><button class="secondary" data-do="settings">Voltar</button><button class="inline warn" data-do="confirm-remove-natural">Remover</button></div>')
     case 'confirm-remove-natural':
       hideVoiceOffer()
@@ -1038,7 +1038,7 @@ async function click(button) {
       return settings()
     case 'remove-voice':
       stopVoice()
-      return modal('Remover o pacote básico?', '<p>Os três avatares usam este pacote. Seus lembretes, as falas prontas e as vozes naturais instaladas serão mantidos.</p>'+
+      return modal('Remover o pacote básico?', '<p>A voz Maria · Suave precisa deste pacote. Seus lembretes, as falas prontas e as vozes naturais instaladas serão mantidos.</p>'+
         '<div class="actions"><button class="secondary" data-do="settings">Voltar</button><button class="inline warn" data-do="confirm-remove-voice">Remover</button></div>')
     case 'confirm-remove-voice':
       hideVoiceOffer()

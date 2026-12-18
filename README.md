@@ -6,7 +6,7 @@
 
 Toque no nome no alto da conversa e escolha **Maria 7 Saias**, **Seu Tatá Caveira** ou **Preto Velho**. Toque no rosto para ouvir a apresentação. A troca preserva as mensagens, os lembretes e as preferências de voz da Maria.
 
-- **Preto Velho** usa camisa branca, guia de contas e cachimbo de madeira. Ele fala baixo, com voz de senhor, grave e serena. Entre uma frase e outra, ele respira por cerca de quatro décimos de segundo. Experimente “Bom dia, Vovô”, “A bênção” ou “Vovô, me dê um conselho sobre paciência”.
+- **Preto Velho** usa camisa branca, guia de contas e cachimbo de madeira. Ele fala em tom baixo e acolhedor, com pausas curtas que acompanham cada frase. Experimente “Bom dia, Vovô”, “A bênção” ou “Vovô, me dê um conselho sobre paciência”.
 - **Seu Tatá Caveira** fala com voz grave e firme. No fim da fala, ele solta uma risada grave e seca. Experimente “Seu Tatá, solta uma gargalhada”. A sílaba forte do nome é a última, “tá”. O app também reconhece “Tata” escrito sem acento.
 - **Maria 7 Saias** recebe você com uma voz alegre e uma gargalhada aberta. Nos conselhos, a voz fica mais grave e firme. Os lembretes e os conselhos ficam sem risada. Experimente “Maria, me dê um conselho” e “Maria, solta uma gargalhada”. Em **Conversa**, os dois pedidos funcionam mesmo sem baixar a voz.
 
@@ -36,13 +36,13 @@ Se aparecer **Amostra** ao lado de **Suave**, instale o pacote básico para libe
 
 ## Instale a voz para ler textos novos
 
-**Maria e Seu Tatá** já falam com as novas vozes nas apresentações e saudações. As seis risadas são as gravações originais. A fala é sintética.
+As apresentações e as saudações de **Maria, Seu Tatá e Preto Velho** já vêm com as vozes naturais. As seis risadas são as gravações originais. A fala é sintética.
 
-1. Abra **⋯** com a Maria ou o Seu Tatá selecionado. Para a Maria, escolha **Maria 7 Saias · Conversa**.
-2. Toque em **Baixar vozes naturais · 116,5 MB**. Uma instalação atende os dois avatares, inclusive nos avisos de voz. Prefira Wi-Fi e mantenha o app aberto até terminar.
+1. Abra **⋯** com qualquer um dos três avatares selecionado. Para a Maria, escolha **Maria 7 Saias · Conversa**.
+2. Toque em **Baixar vozes naturais · 116,2 MB**. Uma instalação atende os três avatares, inclusive nos avisos de voz. Se você já instalou o pacote de vozes naturais completo, basta reabrir o app conectado à internet para receber a atualização. Prefira Wi-Fi e mantenha o app aberto até terminar.
 3. Deixe **Usar vozes naturais** ativado. Escreva algo em **Frase de teste** e toque em **Testar áudio**.
 
-O **pacote básico** continua disponível, com cerca de 109 MB. Ele atende os três avatares e é necessário para gerar frases novas com o Preto Velho e com a voz Suave da Maria. Quem já o tem pode mantê-lo instalado. Sem o pacote de vozes naturais, as respostas novas usam o básico, se selecionado e disponível.
+O **pacote básico** continua disponível, com cerca de 109 MB. Ele atende os três avatares e é necessário para a voz Suave da Maria. Quem já o tem pode mantê-lo instalado. Sem o pacote de vozes naturais, as respostas novas usam o básico, se selecionado e disponível.
 
 Depois da instalação, a síntese funciona sem internet. A primeira frase pode levar alguns segundos. O app lê respostas longas em trechos, com possíveis pausas entre eles.
 
@@ -75,8 +75,8 @@ Maria traz uma rosa vermelha nos cabelos pretos, brincos dourados, colares de co
 
 O app gera os cabelos e os adornos da Maria em 3D por código. A textura da parte frontal do rosto foi criada com o ImageGen e acompanha os movimentos da malha facial. A malha da cabeça foi adaptada de recursos do MakeHuman distribuídos em `ara3d-data@1.3.1` sob [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-As 24 falas de **Conversa** e as três falas do Seu Tatá usam [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) com os estilos F5 e M5, respectivamente. O pacote opcional usa os mesmos estilos e a [versão quantizada](https://huggingface.co/askurios8/supertonic-3-int8) dos três modelos maiores. O uso está sujeito à [licença OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE). As risadas são tocadas separadamente e não serviram para treinar as vozes.
+As 24 falas de **Conversa** da Maria, as três do Seu Tatá e as três do Preto Velho usam [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) com os estilos F5, M3 e M1, respectivamente. O pacote opcional usa os mesmos estilos e a [versão quantizada](https://huggingface.co/askurios8/supertonic-3-int8) dos três modelos maiores. O uso está sujeito à [licença OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE). As risadas são tocadas separadamente e não serviram para treinar as vozes.
 
-O pacote básico usa [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) e o eSpeak NG (GPLv3). A voz básica da Maria combina os estilos `pf_dora`, `af_nicole` e `af_heart`. A voz básica do Seu Tatá combina `pm_santa`, `am_michael` e `am_onyx`. O Preto Velho e a voz Suave mantêm os perfis anteriores.
+O pacote básico usa [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) e o eSpeak NG (GPLv3). A voz básica da Maria combina os estilos `pf_dora`, `af_nicole` e `af_heart`. A voz básica do Seu Tatá combina `pm_santa`, `am_michael` e `am_onyx`. No pacote básico, o Preto Velho e a voz Suave mantêm os perfis anteriores.
 
 Os dois pacotes usam ONNX Runtime Web 1.18.0 (MIT). O app baixa os arquivos do jsDelivr, unpkg ou Hugging Face somente na instalação solicitada. A síntese de voz roda no aparelho. O app verifica os hashes SHA-256 dos arquivos e não envia suas frases ou o áudio aos servidores de download. Consulte os créditos, as licenças e as referências ao código-fonte em [neural-worker.js](neural-worker.js).

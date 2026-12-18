@@ -46,16 +46,16 @@ export function mariaDelivery(text,firm){
   return {mood:'normal',laugh:false}
 }
 
-export const tataIntro = 'Eu sou o Seu Tatá Caveira. Pode falar, Maurício. O que você quer lembrar?'
+export const tataIntro = 'Chega mais, Maurício. Sou eu, o Seu Tatá Caveira. O que cê quer que eu te lembre?'
 export const tataClips = Object.freeze({
   [phrases.dia]:'./tata.mp3',
   [tataIntro]:'./tata-intro.mp3',
   [phrases.oi]:'./tata-oi.mp3'
 })
 
-export const velhoIntro = 'Eu sou o Preto Velho. Chegue mais, meu fio. Eu tô te ouvindo.'
-export const velhoGreeting = 'Ô, meu fio. O que vamos lembrar hoje?'
-export const velhoMorning = 'Bom dia, meu fio. Vamos ver o que tem pra hoje?'
+export const velhoIntro = 'Ô, meu fio… Chega mais, senta aqui com o Preto Velho. Como é que cê tá?'
+export const velhoGreeting = 'Ô, meu fio, que bom te ver. O que nós vamos lembrar hoje?'
+export const velhoMorning = 'Bom dia, meu fio. Dormiu bem? Vamos ver o que tem pra hoje?'
 export const velhoClips = Object.freeze({
   [velhoMorning]:'./velho.mp3',
   [velhoIntro]:'./velho-intro.mp3',

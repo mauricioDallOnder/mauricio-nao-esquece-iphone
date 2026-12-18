@@ -1,6 +1,6 @@
 const scope = self.registration.scope
 const cachePrefix = 'lume:' + scope + ':'
-const cacheName = cachePrefix + 'v25'
+const cacheName = cachePrefix + 'v26'
 const resources = ['./','./index.html','./style.css','./app.js','./agenda-ui.js','./ui.js','./local.js','./voice.js','./audio.js','./neural-worker.js','./maria.glb','./maria.webp','./phrases.js','./oi.mp3','./tudo.mp3','./obrigado.mp3','./lista.mp3','./vazia.mp3','./salvo.mp3','./calendario.mp3','./excluido.mp3','./gmail.mp3','./buscar.mp3','./ajuda.mp3','./noite.mp3','./dia.mp3','./suave.mp3','./tata.webp','./tata-intro.mp3','./tata.mp3','./tata-oi.mp3','./tata-riso.mp3','./tarde.mp3','./lembrete.mp3','./falta1.mp3','./falta2.mp3','./falta3.mp3','./falta4.mp3','./falta5.mp3','./falta6.mp3','./maria.mp3','./testemaria.mp3','./portrait.js','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./manifest.webmanifest']
 resources.push('./maria-riso.mp3','./maria-riso-2.mp3','./maria-riso-3.mp3','./tata-riso-2.mp3','./tata-riso-3.mp3',
   './maria-conselho.mp3','./velho.webp','./velho-intro.mp3','./velho-oi.mp3','./velho.mp3')

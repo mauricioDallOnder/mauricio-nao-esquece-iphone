@@ -158,7 +158,7 @@ export function createPlayback({onState,onError,onInstall=()=>{},onNeedVoice=()=
   // overwrite Maria's preference or interrupt a shared model download.
   const systemId=()=>avatar==='maria'?voiceId:''
   const selectedProfile=()=>avatar==='maria' && soft?'soft':avatar
-  const supportsNatural=(profile=selectedProfile())=>profile==='maria' || profile==='tata'
+  const supportsNatural=(profile=selectedProfile())=>profile==='maria' || profile==='tata' || profile==='velho'
   const usesNatural=profile=>supportsNatural(profile) && naturalEnabled && natural.install.phase==='ready'
   const ready=profile=>usesNatural(profile) || base.install.phase==='ready'
   const profileName=(profile=selectedProfile())=>profile==='tata'?'do Seu Tatá Caveira':
